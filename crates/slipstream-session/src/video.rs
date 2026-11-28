@@ -59,6 +59,9 @@ struct FlowState {
     /// The automatic bitrate last in use, for the next pipeline on this
     /// link (another display or settings): it starts there, not at the top.
     last_kbps: Option<u32>,
+    /// The automatic bitrate in use, in bytes a second, once rate control
+    /// knows the link carries it (see [`may_send`]).
+    pacing_bps: Option<f64>,
 }
 
 /// How long the connection's lowest round trip stands for the base (a
@@ -96,6 +99,7 @@ impl Flow {
                 path_polled: None,
                 first_delivery: None,
                 last_kbps: None,
+                pacing_bps: None,
             }),
             cv: Condvar::new(),
             path_rtt,
@@ -189,6 +193,12 @@ impl Flow {
     fn last_kbps(&self) -> Option<u32> {
         self.state.lock().unwrap().last_kbps
     }
+
+    /// The bitrate the link is known to carry (automatic bitrate past its
+    /// probing), or `None` (a fixed bitrate, or still finding out).
+    fn set_pacing_kbps(&self, kbps: Option<u32>) {
+        self.state.lock().unwrap().pacing_bps = kbps.map(|k| k as f64 * 1000.0 / 8.0);
+    }
 }
 
 /// Throughput is averaged over this long: acknowledgements arrive in
@@ -208,9 +218,16 @@ fn delivered_bps(s: &FlowState) -> Option<f64> {
 /// Whether another frame may go out. At least `base` frames always may (a
 /// picture gets through however slow the link). Beyond that, frames go out
 /// while the round trip needs them, and while what's in flight would reach
-/// the viewer within about a round trip at the rate it's been arriving:
+/// the viewer within about a round trip at the rate the link carries:
 /// counting frames alone let a dozen big ones queue up on a slow link,
 /// seconds of lag.
+///
+/// That rate is what's been arriving, or the automatic bitrate if higher:
+/// arrivals only measure what was sent, so after a quiet moment (reading,
+/// a still screen) they're tiny, and a scroll or a moved window then got
+/// `base` frames a round trip (about 16 fps on a 120 ms link) for a second
+/// or so. Rate control backs the bitrate off when frames queue up, so it
+/// doesn't overstate a slow link.
 fn may_send(s: &FlowState, base: u32, frame_interval: Duration) -> bool {
     let frames = Flow::in_flight(s);
     if frames < base.max(1) as u64 {
@@ -219,7 +236,11 @@ fn may_send(s: &FlowState, base: u32, frame_interval: Duration) -> bool {
     if frames >= limit(s, base, frame_interval) {
         return false;
     }
-    let (Some(rate), Some(rtt)) = (delivered_bps(s), base_rtt(s)) else { return false };
+    let rate = match (delivered_bps(s), s.pacing_bps) {
+        (Some(delivered), Some(pacing)) => Some(delivered.max(pacing)),
+        (delivered, pacing) => delivered.or(pacing),
+    };
+    let (Some(rate), Some(rtt)) = (rate, base_rtt(s)) else { return false };
     let budget = rate * (rtt.as_secs_f64() * 1.25 + 0.1);
     let in_flight: usize = s.sent.iter().map(|f| f.bytes).sum();
     (in_flight as f64) < budget
@@ -361,6 +382,13 @@ impl RateControl {
         rc
     }
 
+    /// The bitrate the link is known to carry, for the frame window: none
+    /// while still probing (the bitrate then runs ahead of the link on
+    /// purpose, until frames queue up).
+    fn pacing_kbps(&self) -> Option<u32> {
+        (!self.probing).then_some(self.current_kbps)
+    }
+
     fn note_level(&mut self) {
         if self.current_kbps.saturating_mul(10) >= self.target_kbps.saturating_mul(9) {
             self.full_since.get_or_insert_with(Instant::now);
@@ -407,6 +435,7 @@ impl RateControl {
             self.current_kbps = (self.current_kbps + step).min(self.target_kbps);
             if self.current_kbps == self.target_kbps {
                 self.backed_off = false;
+                self.probing = false; // the link carries the target: found out
             }
         } else {
             return None;
@@ -600,6 +629,9 @@ fn encode_loop(
                 encoder.set_settings(EncoderSettings { bitrate_kbps: kbps, max_fps: applied.max_fps as f32 });
             }
         }
+        // What the link is known to carry, for the frame window (`may_send`).
+        let pacing = if applied.bitrate_kbps == 0 { rate.as_ref().and_then(RateControl::pacing_kbps) } else { None };
+        flow.set_pacing_kbps(pacing);
         // Automatic bitrate: the encoder keeps every frame it's given, and
         // the frame window above holds frames back while the link is full
         // (before encoding, so nothing is wasted). The encoder's own
@@ -1053,5 +1085,50 @@ mod tests {
             big += 1;
         }
         assert_eq!(big, 4, "big frames stop at the byte budget, not the frame count");
+    }
+
+    /// After a quiet moment little has arrived lately, but the automatic
+    /// bitrate says what the link carries: a burst of motion isn't held to
+    /// two frames a round trip.
+    #[test]
+    fn flow_window_follows_the_bitrate_after_a_quiet_moment() {
+        let flow = Flow::with_path_rtt(|| Some(Duration::from_millis(120)));
+        let iv = Duration::from_micros(16_667);
+        flow.rtts();
+        {
+            // Small frames of a still screen: 4 KB/s arriving.
+            let mut s = flow.state.lock().unwrap();
+            let now = Instant::now();
+            s.first_delivery = Some(now - Duration::from_secs(10));
+            s.delivered = (0..8).map(|i| (now - Duration::from_millis(i * 250), 1_000)).collect();
+        }
+        let count = |flow: &Flow| {
+            let mut n = 0;
+            while n < 50 && flow.wait_for_credit(2, iv, Duration::ZERO) {
+                flow.take_seq(20_000, false);
+                n += 1;
+            }
+            n
+        };
+        assert_eq!(count(&flow), 2, "arrivals alone: two 20 KB frames");
+        let flow2 = Flow::with_path_rtt(|| Some(Duration::from_millis(120)));
+        flow2.rtts();
+        // 8 Mbit/s: 1 MB/s x (1.25 x 120 ms + 100 ms) = 250 KB, past the
+        // 9 frames 120 ms at 60 fps needs.
+        flow2.set_pacing_kbps(Some(8_000));
+        assert_eq!(count(&flow2), 9, "the bitrate opens the window up to the frame limit");
+        let flow3 = Flow::with_path_rtt(|| Some(Duration::from_millis(120)));
+        flow3.rtts();
+        // 600 kbit/s: 75 KB/s x 0.25 s ≈ 19 KB: a slow link stays held.
+        flow3.set_pacing_kbps(Some(600));
+        assert_eq!(count(&flow3), 2);
+        let mut rc = RateControl::new(8000, Some(Duration::from_millis(120)), None);
+        assert_eq!(rc.pacing_kbps(), None, "no pacing while probing");
+        let base = Some(Duration::from_millis(120));
+        for _ in 0..5 {
+            rc.last_change -= Duration::from_secs(3);
+            rc.update(Some(Duration::from_millis(125)), base, None);
+        }
+        assert_eq!(rc.pacing_kbps(), Some(8000), "probing ends at the target");
     }
 }

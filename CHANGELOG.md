@@ -13,6 +13,23 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Links through a station's relay are much smoother.** The relay held
+  back each small piece of the picture until the last was acknowledged
+  (Nagle's algorithm on its own connections), which added up to 40 ms at
+  each of two hops and made frames arrive in clumps. Rate control read
+  those stalls as a congested link and kept the bitrate at its floor.
+  Measured through a relay with a 120 ms round trip, scrolling text: 22
+  frames a second before, 57 now; the extra round trip of about 60 ms is
+  gone (on one machine a relayed link took 37 ms instead of 1). Needs the
+  station's new relay; the apps are unchanged for this.
+- **No slow start after a pause.** On a link with a long round trip, the
+  first second of scrolling or moving a window after a still moment ran at
+  as little as half the frame rate: the host sent only as much as had
+  lately got through, which is little while nothing moves. It now goes by
+  the bitrate the link has shown it carries. 120 ms round trip, first
+  second of a scroll: 35 frames a second before, 46 now (55 through a
+  relay); slow, lossy links are unchanged.
+
 ## 0.39.0 — 2026-11-19
 
 - **Much better on slow, lossy connections.** On links of 0.6–2 Mbit/s with

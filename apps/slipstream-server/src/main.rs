@@ -27,6 +27,7 @@ use axum::{
     extract::State,
     response::Html,
     routing::{any, get, post},
+    serve::ListenerExt,
 };
 use clap::Parser;
 use tracing::info;
@@ -146,8 +147,16 @@ async fn run() -> Result<()> {
     let app = build(&cli, relay_log.clone()).await?;
     let router = router(app.clone(), cli.relay_only);
 
-    let listener =
-        tokio::net::TcpListener::bind(cli.listen).await.with_context(|| format!("binding {}", cli.listen))?;
+    // Relay traffic is small packets that must go at once: with Nagle's
+    // algorithm each one waited for the last to be acknowledged, and delayed
+    // acknowledgements made that up to 40 ms a hop (a relayed round trip
+    // on one machine measured 37 ms instead of 1).
+    let listener = tokio::net::TcpListener::bind(cli.listen)
+        .await
+        .with_context(|| format!("binding {}", cli.listen))?
+        .tap_io(|tcp| {
+            let _ = tcp.set_nodelay(true);
+        });
     let (total, online) = app.db.counts()?;
     info!(event="server_started", version=slipstream_core::VERSION_STRING, process_id=std::process::id(), listen=%cli.listen, directory_enabled=!cli.relay_only, relay_enabled=app.relay_enabled, private=app.access_key.is_some(), relay_bytes_per_second=cli.relay_bytes_per_second, max_relay_connections=cli.relay_max_connections, "Slipstream server listening");
     if !cli.relay_only {

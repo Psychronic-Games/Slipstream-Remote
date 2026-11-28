@@ -561,8 +561,11 @@ system_profiler and mount output. Device-URI credentials are omitted.
 
 The viewer acks every decoded frame. The host only encodes a new frame when
 fewer than *N* (default 2) frames are unacknowledged, or, beyond those,
-while the frames in flight are under about a round trip of measured
-throughput (`may_send` in `video.rs`). *N* grows with the link's base
+while the frames in flight are under about a round trip of throughput
+(`may_send` in `video.rs`): what the viewer acknowledged over the last 2 s,
+or the automatic bitrate once rate control has finished probing, whichever
+is higher. Acknowledgements alone measure only what was sent, so after a
+still moment they held the next burst of motion to *N* frames a round trip. *N* grows with the link's base
 round-trip time, up to 16. The base is the connection's own (QUIC) round
 trip, its lowest of the last 30 s; frame acks include the time to send a
 frame, which a keyframe on a slow link stretches to seconds, and keyframes
@@ -606,7 +609,13 @@ Frame acknowledgements cannot advance past the last issued sequence.
   (doubling); three keyframe requests within 10 s (the viewer can't decode
   its pictures) move encoding to the processor for a while.
 * **Slow-link test:** `scripts/test-slow-link.py` measures sessions over
-  emulated links (netem in a private network namespace).
+  emulated links (netem in a private network namespace); `--relay` sends
+  them through the server's relay, delaying only the legs that would cross
+  the internet, and `--bursts` scrolls in bursts with pauses between.
+* **Relay sockets:** `slipstream-server` sets `TCP_NODELAY` on the
+  connections it accepts and on its own hop to the embedded iroh relay
+  (iroh does on its side). With Nagle's algorithm and delayed
+  acknowledgements, relayed QUIC packets waited up to 40 ms a hop.
 * **Priorities:** control messages (input, acks) go before video, and video
   before file transfers, so a big copy can't freeze the picture.
 * **Big screens:** OpenH264 takes at most 4K by area, so larger screens

@@ -131,7 +131,11 @@ pub async fn proxy(State(app): State<Arc<App>>, mut req: Request) -> Response {
     };
     let client_upgrade = hyper::upgrade::on(&mut req);
     let stream = match tokio::net::TcpStream::connect(upstream).await {
-        Ok(s) => s,
+        Ok(s) => {
+            // As on the listener (see `run`): relay packets go at once.
+            let _ = s.set_nodelay(true);
+            s
+        }
         Err(e) => {
             app.relay_log.request_failed(tunnel, &path, "upstream_connect_failed", Some(e.to_string()), Some(502));
             return StatusCode::BAD_GATEWAY.into_response();

@@ -67,7 +67,12 @@ impl Backend for TestPattern {
         let interval = Duration::from_secs_f64(1.0 / max_fps.clamp(1, 240) as f64);
         // SLIPSTREAM_TEST_BUSY=1: a scrolling page of text-like detail, which
         // compresses like a real document being scrolled (slow-link tests).
-        let busy = std::env::var_os("SLIPSTREAM_TEST_BUSY").is_some();
+        // `bursts`: it scrolls for 2 s, then rests for 2 s, the way people
+        // scroll and then read (the start of each burst shows how quickly
+        // the stream picks up after a quiet moment).
+        let busy = std::env::var("SLIPSTREAM_TEST_BUSY").ok();
+        let bursts = busy.as_deref() == Some("bursts");
+        let busy = busy.is_some();
         thread::Builder::new().name("test-pattern".into()).spawn(move || {
             let start = Instant::now();
             let mut next = start;
@@ -76,7 +81,9 @@ impl Backend for TestPattern {
                 let pointer = log.lock().unwrap().pointer;
                 let mut frame = render(w, h, t, pointer);
                 if busy {
-                    scrolling_text(&mut frame, t);
+                    // How long the page has scrolled so far.
+                    let scrolled = if bursts { (t / 4.0).floor() * 2.0 + (t % 4.0).min(2.0) } else { t };
+                    scrolling_text(&mut frame, scrolled);
                 }
                 producer.put(frame);
                 next += interval;
