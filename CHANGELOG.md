@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.39.1 — 2026-11-27
+
 - **Links through a station's relay are much smoother.** The relay held
   back each small piece of the picture until the last was acknowledged
   (Nagle's algorithm on its own connections), which added up to 40 ms at
