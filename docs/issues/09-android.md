@@ -53,6 +53,9 @@ ARCHITECTURE.md, "The Android app", and BUILDING.md, "Android").
       Esc, Tab, arrows, Delete, Home/End, Page Up/Down, F1–F12); 0.38.
       To try on real phones: autocorrect and suggestion rewrites, and
       keyboards that send Backspace on an empty field.
+- [x] The keyboard opens for the *Connect to …* password field (it closed
+      and reopened every frame before 0.39), and a saved device's buttons
+      wrap onto a second line on phones (0.39).
 - [x] Session toolbar sized for a phone (Console menu).
 - [ ] Landscape full screen without the system bars.
 - [x] Device name from manufacturer/model for default identities (0.17.0).
@@ -62,8 +65,8 @@ ARCHITECTURE.md, "The Android app", and BUILDING.md, "Android").
       visitors (the phone's camera app opens it, so the app needs no
       scanner).
 - [x] Release signing key for the APK, beside the update key (0.8.0).
-- [x] `android` in the update manifest (`android-aarch64`, 0.34.2).
-      (phase 3).
+- [x] `android` in the update manifest (`android-aarch64`, 0.34.2;
+      see phase 3).
 - [x] Try on real phones and tablets (works on a real phone, user
       2026-11-08; models and Android versions not recorded).
 

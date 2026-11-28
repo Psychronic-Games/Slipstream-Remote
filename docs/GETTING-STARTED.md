@@ -187,7 +187,9 @@ The **Bridge** page shows:
 - **Your ID**: a 9-digit number, e.g. `829 918 930`. It stays the same for
   this computer.
 - **One-time password**: changes after every session, so an old password
-  can't be reused.
+  can't be reused. (If the network cuts a link off, the person who was
+  connected can reconnect with it once, within a couple of minutes, without
+  being asked to allow it again.)
 - A status light: **Online — ready for link** when the station has
   registered the computer.
 

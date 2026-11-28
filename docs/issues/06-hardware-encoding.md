@@ -34,6 +34,18 @@ that prompted this capped near 40 fps) and costs 8 threads. A local
 real Windows hardware (user, 2026-11-08); the Windows service (session 0)
 wasn't recorded separately.
 
+**Quality range (0.38):** NVENC keeps to a range of quality on screen
+content: a page of text at 720p60 takes 0.7 Mbit/s at 42 dB PSNR (was
+3.6 Mbit/s at 27 dB).
+
+**Slow links (0.39):** hardware encoders have no screen-content mode, so
+when automatic bitrate stays under 40% of its target, encoding moves to
+OpenH264's screen-content mode on the processor, and back after 5 s at
+90%. A hardware encoder that fails is retried after 30 s (doubling, up to
+10 minutes); three keyframe requests in 10 s (pictures the viewer can't
+decode) move encoding to the processor for a while. VA-API's buffer is two
+frames.
+
 ## Tasks
 
 - [ ] Add an encoder implementation per backend in

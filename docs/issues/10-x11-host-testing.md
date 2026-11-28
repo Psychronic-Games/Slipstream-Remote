@@ -12,6 +12,11 @@ pointer blending. The dev machine runs Wayland.
 **Confirmed (user, 2026-11-08):** hosting from a real X11 session works. The
 detailed checks below weren't recorded one by one.
 
+Since 0.39 capture follows the screen's size and monitor layout (checked
+every 2 s, and at once on a failed grab), with input mapping following;
+tested by resizing an Xvfb screen mid-session. Before, a resize (a VM
+following its window, xrandr) ended the session.
+
 ## Checklist
 
 On an X11 session (e.g. Xfce, MATE, Cinnamon, or KDE/GNOME "on Xorg"):
@@ -26,6 +31,7 @@ On an X11 session (e.g. Xfce, MATE, Cinnamon, or KDE/GNOME "on Xorg"):
 - [ ] Without MIT-SHM (e.g. a remote X display over `ssh -X`, where shared
       memory isn't available) it still works through GetImage.
 - [ ] HiDPI (`Xft.dpi` 144).
+- [ ] Changing the resolution with xrandr mid-session (0.39).
 
 ## Pointers
 

@@ -32,6 +32,9 @@ Wine does not exercise real DXGI duplication.
 - 0.7.1 replaced xcap's recorder with `win_dxgi.rs`, in the app and the
   service. Its recorder kept a thread holding the duplication after a
   session ended, so every later session fell back to GDI.
+- 0.39 keeps the picture on the graphics card until a frame is actually
+  sent, then reads it once, straight into the encoder's buffer: frames the
+  frame rate skips are never read back.
 
 ## Tasks
 

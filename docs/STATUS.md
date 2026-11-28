@@ -1,6 +1,7 @@
 # Project status
 
-*Updated 2026-11-19. Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
+*Updated 2026-11-27, at **0.39.0** (build 228, published 2026-11-19).
+Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
 ## Where things stand
@@ -10,68 +11,65 @@ systems, through the free **Slipstream Public** station and a
 self-hosted one, and works well day to day. Both of the project's stations run
 current releases: `public.slipstreamremote.com` (keyless, default for raw
 downloads) and a private station. The main features (sessions, files,
-clipboard, sound, chat, support tools, meetings, technician accounts, the
-Windows service, the Android viewer/host, signed self-updates) are implemented
-and covered by automated end-to-end tests: 214 workspace tests, station
-PHP/Node regressions, Wine checks for the Windows build and native UI audits.
-CI builds and tests every push on Linux, Windows and macOS.
+clipboard, sound, chat, support tools, meetings, technician accounts, remote
+management, Subspace Relay, the Windows and Linux services, the Android
+viewer/host, signed self-updates) are implemented and covered by automated
+end-to-end tests: 263 workspace tests, station PHP/Node regressions, Wine
+checks for the Windows build, native UI audits and slow-link sweeps
+(`scripts/test-slow-link.py`). CI builds and tests every push on Linux,
+Windows and macOS, with rustfmt and strict Clippy on Linux.
 
-Work now follows **usability and UI polish** found in daily use. As of
-November 8 the user has confirmed on real machines the paths that were long
-listed as open: the Windows service at UAC prompts and the login screen,
-privacy mode, NVENC on Windows, Windows 8.x, copying files in
-Explorer/Dolphin, sound between machines, chat-only links, meeting recording,
-Android phones, sharing and control from a Mac, the X11 host, Wayland
-unattended access after a reboot and remote-management restarts. Wake-on-LAN
-through a gateway and management controllers (BMC/vPro consoles, Redfish)
-haven't been tried on real hardware yet. See [Next steps](#next-steps).
+Work now follows **usability and UI polish** found in daily use, and a code
+audit after each few releases. As of November 8 the user has confirmed on
+real machines the paths that were long listed as open: the Windows service
+at UAC prompts and the login screen, privacy mode, NVENC on Windows,
+Windows 8.x, copying files in Explorer/Dolphin, sound between machines,
+chat-only links, meeting recording, Android phones, sharing and control from
+a Mac, the X11 host, Wayland unattended access after a reboot and
+remote-management restarts; Subspace Relay on several phones followed on
+November 15, and the Linux service's desktop handover the same day.
+Wake-on-LAN through a gateway and management controllers (BMC/vPro
+consoles, Redfish) haven't been tried on real hardware yet. See
+[Next steps](#next-steps).
 
-Version **0.34** adds **Subspace Relay**: a computer online through an
-Android phone's mobile data (the phone's Wi-Fi Direct network, then a
-tunnel through Slipstream on the phone; [issue 19](issues/19-subspace-relay.md)).
-Chat-only links no longer open the workstation's screen.
+**0.39.0** came from the third code audit
+([AUDIT-2026-11-19.md](AUDIT-2026-11-19.md)), aimed at slow connections and
+performance, measured with emulated links (delay, loss, bandwidth):
 
-Version **0.33** adds chat-only links with Subspace chat tabs, remote
-management (restarts, Wake-on-LAN through a gateway, BMC/vPro consoles and
-Redfish power), one Windows build meant to start on Windows 7 SP1/8.x as well,
-and about 40 fixes from a second code audit. Stations need 0.33 to save
-remote management settings.
+- **Slow, lossy links:** scrolling text at 0.6–2 Mbit/s with long round
+  trips ran at 2–7 fps and the session kept dropping; it now runs at
+  25–43 fps without drops. The health check is answered ahead of video,
+  automatic bitrate measures the link from QUIC's own round trip (floor
+  150 kbit/s, a low start, reacting to 60 ms of queueing), and encoding
+  switches to OpenH264's screen-content mode while the link is slow.
+- **One-time-password links reconnect** after a network cut (the old code
+  works once more, for 150 s, for that viewer).
+- **Sound** after unmuting, silence not sent, an adaptive jitter cushion.
+- **Big copies** no longer freeze input; file summaries run in the
+  background.
+- **Smoother everywhere:** remote screens redraw as frames arrive (the
+  console at up to 60 fps), decoded frames reuse their buffers, DXGI reads
+  a picture only when it's sent, a hidden or minimized viewer pauses its
+  stream.
+- **X11 hosts** follow screen resizes; held keys are released after 5 s of
+  silence; folders sent again skip finished files; port forwards reopen
+  after a reconnect.
+- **UI:** the Android password keyboard opens, device buttons wrap on
+  phones, dialog chrome in one colour with a red Close, tidier Config →
+  Stations and Start a meeting forms, station sign-in and download pages.
+- **Stations:** atomic saves for account/device/station files, a forged
+  `X-Forwarded-Proto` can't force HTTPS, the data folder is remembered,
+  `base_url` for proxies, the relay restarted from heartbeats, backed-off
+  self-update retries, per-account sign-in limits.
 
-Version **0.32** adds named administrator sign-in, a wider responsive console,
-searchable checkbox pickers, multiple group memberships, compact device editing
-with a themed notes bar, and a wrapped/searchable relay activity report. Clients
-send full last-reported System information to private stations every 15 minutes
-and report motherboard model/serial information for custom PCs when firmware
-supplies it. Existing clients remain compatible with station group projections.
+The user is testing 0.39.0 on real machines; findings from that come first.
 
-The private station web changes were deployed and verified over HTTPS on
-October 29, with private rollback backups and existing technician accounts
-preserved. API/legacy-client checks and interactive browser audits at 1680, 1024
-and 390 pixels pass. Full inventory and motherboard fields require 0.32 clients.
+## Recent releases
 
-**0.33.0** in detail:
-- **Chat-only links:** **Chat** beside a saved device messages the person there
-  without sharing their screen. Chats open as tabs in a Subspace chat panel
-  beside the device list, and **Connect** turns a chat into a session in place.
-- **Bridge rows:** device actions stay beside the names on wide windows.
-- **Remote management:** **Manage** on saved devices restarts them
-  (normally, into Safe Mode with Networking, or into the BIOS setup). It also
-  wakes them through a gateway computer on their network, and reaches their
-  management controller (BMC or Intel vPro console, plus Redfish power)
-  through that gateway.
-- **Passwords:** saved passwords, including your own for shared devices, can be
-  changed from **Edit**, and a refused one asks for the current one.
-- **Chat labels:** messages carry Slipstream device names.
-- **Audit fixes:** about 40 fixes from a second whole-codebase audit
-  ([AUDIT-2026-11-05.md](AUDIT-2026-11-05.md)), covering meeting recordings,
-  sign-in throttling, chat-only enforcement on the host, station link
-  confirmation, station abuse limits and per-frame performance.
-- **Station console:** device search and sorting, an LCARS-styled device
-  register, full relay-log paging and export, and saving group visibility
-  from the picker.
+Each in full in the [changelog](../CHANGELOG.md).
 
-Recent releases:
-
+- **0.39.0**: slow links, one-time-password reconnects, sound, smoother
+  redraws, X11 resizes, station hardening, UI pass (above).
 - **0.38.0**: a computer's screens each in a tab of their own (drag one
   out to put it on another monitor); a trackpad mode and typing with a key
   bar on phones; NVIDIA encoding sharper and lighter on text.
@@ -88,39 +86,33 @@ Recent releases:
   in a separate process, restart on the next option), System information
   says how the window is drawn; station device filters, bulk actions, CSV
   export and a fleet summary.
-- **0.34.3**: stations redirect plain HTTP to HTTPS once HTTPS works
-  (HSTS optional in `config.php`).
-- **0.34.2**: the Android app installs its own updates; Subspace Relay's
-  band back to automatic, DNS lookups no longer inflate its connection count.
-- **0.34.1**: Subspace Relay runs in its own process on the phone, uses
-  2.4 GHz by default (5 GHz made Linux computers cut their transmit power),
-  and computers connect by themselves to phones they've used.
-- **0.34.0**: Subspace Relay; chat-only links open the screen only when
-  asked to view.
-- **0.33.1**: the Subspace chat panel stays in view beside long device lists
-  (and comes first on narrow windows).
-- **0.33.0**: chat-only links and Subspace chat tabs, remote management,
-  Windows 7 SP1/8.x support in the one Windows build, second audit fixes.
-- **0.32.1**: independent batched online-status polling and connection lookups;
-  signed heartbeat/inventory budgets per device so fleets behind one router
-  do not consume one another's allowance. Older stations retain compatibility.
-- **0.32**: full station System information reports, motherboard identification,
-  named web administrator accounts, searchable group/technician/workstation
-  pickers, multiple group memberships and readable relay activity.
-- **0.31**: private station enrollment, hardware/serial summaries, station-side
-  name/group editing, batch technician assignment and personal credentials for
-  shared devices.
-- **0.27**: scam protection (one-time-password links on Slipstream Public
-  wait for **Allow**); stations update themselves from signed GitHub releases.
-- **0.28**: NVIDIA hardware encoding (NVENC); Balanced and Quality run at
-  the chosen maximum frame rate (up to 144 fps).
-- **0.29**: VA-API encoding (AMD and Intel on Linux), an opt-in Media
-  Foundation encoder for Windows; meeting tabs, speaker/gallery layouts,
-  chat reactions and the *Incoming transmission* call; password prompts for
-  recent links.
+- **0.34.x**: **Subspace Relay**, a computer online through an Android
+  phone's mobile data ([issue 19](issues/19-subspace-relay.md)); chat-only
+  links open the screen only when asked to view; the Android app installs
+  its own updates; stations redirect HTTP to HTTPS once HTTPS works (HSTS
+  optional).
+- **0.33.x**: chat-only links and Subspace chat tabs, remote management
+  (restarts, Wake-on-LAN through a gateway, BMC/vPro consoles, Redfish),
+  Windows 7 SP1/8.x in the one Windows build, about 40 fixes from the
+  second audit ([AUDIT-2026-11-05.md](AUDIT-2026-11-05.md)). Stations need
+  0.33 to save remote management settings.
+- **0.32.x**: full station System information reports, motherboard
+  identification, named web administrator accounts, searchable pickers,
+  multiple group memberships, readable relay activity; batched presence and
+  per-device heartbeat budgets.
+- **0.31**: private station enrollment, hardware/serial summaries,
+  station-side name/group editing, batch technician assignment and personal
+  credentials for shared devices.
 - **0.30**: meeting recording (MP4/MKV), colour reactions, the macOS app
   built on GitHub's Macs, `slipstream://` links on Macs and **Link to my
   organisation** on Bridge.
+- **0.29**: VA-API encoding (AMD and Intel on Linux), an opt-in Media
+  Foundation encoder for Windows; meeting tabs, speaker/gallery layouts,
+  chat reactions and the *Incoming transmission* call.
+- **0.28**: NVIDIA hardware encoding (NVENC); Balanced and Quality run at
+  the chosen maximum frame rate (up to 144 fps).
+- **0.27**: scam protection (one-time-password links on Slipstream Public
+  wait for **Allow**); stations update themselves from signed GitHub releases.
 
 ## What's verified
 
@@ -161,7 +153,7 @@ Recent releases:
 | Windows pointer drawing | ✅ unit tests under Wine; on the Server 2016 VM, which has no mouse, the arrow is drawn when Windows hides the pointer (0.6.0, to confirm) |
 | Adaptive resolution and idle sharpening | ✅ pipeline test with a simulated slow encoder (shrinks to fit 60 fps, full-size frame once still) and a local session at 30 ms a simulated frame |
 | Host pace in the viewer (stats tooltip, 30 s log line) | ✅ local sessions and the live Server 2016 VM |
-| X11 host | ✅ hosting from a real X11 session (user, 2026-11-08) |
+| X11 host | ✅ hosting from a real X11 session (user, 2026-11-08). Following a screen resize mid-session (0.39) tested by resizing an Xvfb screen |
 | macOS | ✅ universal app (Apple Silicon and Intel) built by `.github/workflows/macos.yml` and served by both stations since 0.30; sharing the screen and being controlled work on a real Mac (user, 2026-11-08) |
 | Hardware encoding | ✅ NVENC on Linux (RTX 5070: 1.4 ms a 1080p frame) and VA-API on AMD (radeonsi: 4.5 ms), both decoded and checked by `slipstream encode-test`; NVENC on real Windows (user, 2026-11-08). ⚠️ Media Foundation only tested against Wine's software encoder, so it stays opt-in (`SLIPSTREAM_HWENC=mf`) |
 | Meeting recording | ✅ native UI audit records MP4 and MKV, which ffprobe reads (H.264 and Opus frames); saved through the desktop's real save dialog (user, 2026-11-08) |
@@ -170,6 +162,8 @@ Recent releases:
 | Linux service (0.36) | ✅ unit tests for pixel copying, formats and bounds, ioctl numbers against the kernel's, pointer mapping; display listing on real AMD and NVIDIA cards; the virtual keyboard and pointer created and used on a real kernel. ⚠️ Works on Debian 13 VMware VMs; Debian 12's kernel (6.1) doesn't hand out VMware's framebuffer (`ENODEV`), which left one VM unreachable after installing. Since 0.37 a signed-in desktop hosts in the service's place (screen on any card, clipboard, sound): the handover, sessions through it, and lock/unlock and logout with a link open work on real machines (user, 2026-11-15) ([issue 20](issues/20-linux-service.md)) |
 | Several screens at once, as tabs (0.38) | ✅ end-to-end test: two screens streaming together into separate pictures, pointer input reaching the screen it's for, typed text, a hidden screen pausing and resuming; protocol compatibility both ways with older apps (unit tests). The GUI with a two-screen test host under Xvfb: a tab per screen, the Screens tick boxes, a screen popped out into its own window while the other stays in the console, both live. Real multi-monitor computers next |
 | Phone trackpad, touch and keyboard (0.38) | ✅ gesture unit tests (trackpad slide/tap/drag, two-finger tap and scroll, pinches starting on the black bars, the view following the pointer); the phone session bar, Console menu and key bar rendered at phone width; Android build and Clippy. Next on real phones |
+| Slow, lossy links (0.39) | ✅ `scripts/test-slow-link.py` (netem in a private network namespace, a scrolling page of text): 25 fps at 600 kbit/s, 250 ms, 1% loss; 28 fps at 1 Mbit/s, 200 ms, 2%; 43 fps at 2 Mbit/s, 80 ms, 0.5%; no dropped sessions; LAN unchanged at 60. Software, NVENC and VA-API runs. Rate-control, frame-window and in-place bitrate unit tests |
+| One-time-password reconnect (0.39) | ✅ end-to-end test (and a check that it fails without the fix): an interrupted viewer reconnects with the old code once, within 150 s, without a second approval |
 | NVIDIA encoding quality range (0.38) | ✅ measured on an RTX 5070 against a page of text at 720p60: still or typing 0.7 Mbit/s at 42 dB PSNR (was 3.6 Mbit/s at 27 dB), scrolling 3.1 Mbit/s at 39 dB (was 3.7 at 24); at a 1.2 Mbit/s budget 0.7 and 1.9 Mbit/s. VA-API on AMD measured too and left as it was (44 dB at 1.1 Mbit/s still) |
 
 ## Known gaps and limits
@@ -178,7 +172,14 @@ Recent releases:
   [2026-11-05 audit](AUDIT-2026-11-05.md#open) lists findings that need design
   work or real hardware. The largest is that saved passwords are sealed with
   a key derived from the sign-in password, which the station sees at sign-in.
-  (The Windows service's unrestricted SYSTEM file access is by design.)
+  (The Windows service's unrestricted SYSTEM file access is by design.) The
+  [2026-11-19 audit](AUDIT-2026-11-19.md#open) leaves two: the first
+  picture on a slow link waits for a whole keyframe, and a large single file
+  restarts from the beginning.
+- **Slow links:** the first picture waits for a whole keyframe (about
+  170 KB at 720p: 3–5 s at 600 kbit/s). Left as it is by choice; starting
+  at a lower resolution showed something sooner but then stayed blurry or
+  stalled again. Revisit with a codec that has intra refresh.
 - **Windows 7 SP1 / 8.x:** the one Windows build links YY-Thunks, so it
   imports nothing Windows 7 lacks (checked at build time by
   `scripts/check-windows-imports.py`; see
@@ -215,10 +216,11 @@ Recent releases:
   Android have none yet. Other computers encode with OpenH264 on the
   processor (SIMD; builds need `nasm`), where slow processors drop
   resolution while the picture moves. Decoding is OpenH264 everywhere.
-- **Windows capture** uses its own DXGI duplication since 0.7.1: one
-  copy per frame, BGRA straight to the encoder, released by each session
-  (xcap's recorder blocked later sessions). Not yet measured at 1440p and
-  4K on real hardware (issue 15).
+- **Windows capture** uses its own DXGI duplication since 0.7.1, released
+  by each session (xcap's recorder blocked later sessions). Since 0.39 the
+  picture stays on the graphics card until a frame is sent, then is read
+  once, BGRA straight into the encoder's buffer. Not yet measured at 1440p
+  and 4K on real hardware (issue 15).
 - **Sound**: Windows and Linux hosts share it; Mac hosts can't yet
   (ScreenCaptureKit audio).
 - **Desktop/station ARM builds**: Linux and Windows apps and the station relay
@@ -227,9 +229,13 @@ Recent releases:
 - **Wayland unattended access**: depends on the portal's restore token
   surviving. It survives a reboot on the user's machines; other desktops'
   portals may still ask again.
-- **File transfer**: no resume for interrupted large transfers.
+- **File transfer**: a folder sent again skips files already there at the
+  same size (0.39), but an interrupted large file starts again from the
+  beginning ([issue 12](issues/12-resumable-transfers.md)).
 - **CI** (`.github/workflows/ci.yml`) builds and tests on Linux, Windows and
-  macOS for every push; green on all three since October 23, 2026.
+  macOS for every push; green on all three since October 23, 2026. rustfmt
+  and strict Clippy run on Linux (since 0.39); Clippy on the Windows and
+  macOS runners is still to add (issue 02).
 - **Link approval** needs a window that can ask: headless `slipstream host`
   machines and the Windows login screen decline one-time-password links on
   Slipstream Public. Use the unattended password there. Android shows the
@@ -240,14 +246,14 @@ Recent releases:
 Each step has an issue with tasks and pointers into the code in
 [issues/](issues/README.md).
 
-0. **Usability polish from production use** (ongoing), starting with the
-   open audit items that show in daily use: under the Windows service the
-   Files window's default places and pasted files should resolve to the
-   signed-in user's folders. (Chat-only links no longer open the screen
-   since 0.34.)
-1. **Saved-password vault** (audit, high): derive separate sign-in and vault
-   keys on the client so the station never sees what opens saved passwords;
-   needs a station/app migration, best done before 1.0.
+0. **Findings from testing 0.39.0** on real machines, then **usability
+   polish from production use** (ongoing). Among the open audit items that
+   show in daily use: under the Windows service the Files window's default
+   places and pasted files should resolve to the signed-in user's folders.
+1. **Saved-password vault** (audit, high; on hold while the design is
+   considered): derive separate sign-in and vault keys on the client so the
+   station never sees what opens saved passwords; needs a station/app
+   migration, best done before 1.0.
 2. **Remote management on real hardware** (issue 18): Wake-on-LAN through a
    gateway, and Supermicro/iDRAC/iLO/vPro consoles and Redfish power.
 3. **Code signing** (issue 05): apply to SignPath now that the repository is
@@ -256,7 +262,9 @@ Each step has an issue with tasks and pointers into the code in
    Windows machines to turn Media Foundation on by default; then VideoToolbox
    on Macs.
 5. **Meetings robustness** (issue 17 and the audit's meeting items).
-6. Android host audio/clipboard/files and self-updates, sound from Mac hosts.
+6. **Resumable transfers** (issue 12): large single files from an offset.
+7. Android host audio/clipboard/files (issue 09), sound from Mac hosts
+   (issue 07).
 
 ## Picking the work back up
 

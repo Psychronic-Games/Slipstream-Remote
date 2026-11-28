@@ -150,10 +150,15 @@ gets the new password only.
 * **Video stream** (host → viewer, uni-directional): encoded H.264 frames.
 * **Sound** (host → viewer, QUIC datagrams, after `SetAudio(true)`):
   `[0xA1][u16 sequence][Opus packet]`, 20 ms of 48 kHz stereo each at
-  96 kbit/s. A lost datagram is concealed by Opus rather than resent; the
-  viewer keeps ~60 ms buffered and drops audio beyond 200 ms, so delay
-  can't build up. Capture is WASAPI loopback on Windows and the PulseAudio
-  monitor on Linux (dlopen, no link dependency); playback is WASAPI /
+  64 kbit/s. Silence isn't sent, after a short tail (200 ms) so sounds fade
+  out properly. A lost datagram is concealed by Opus rather than resent;
+  the datagram queue is 16 KiB, so a stall can't leave stale sound behind.
+  The viewer starts with ~60 ms buffered, grows that cushion in 20 ms steps
+  when the sound runs dry mid-sound (a jittery link) and gives it back
+  once steady, and drops audio beyond 200 ms, so delay can't build up. A
+  sequence number far behind the last one is a restart (sound unmuted,
+  a meeting microphone turned back on), not late packets. Capture is
+  WASAPI loopback on Windows and the PulseAudio monitor on Linux (dlopen, no link dependency); playback is WASAPI /
   CoreAudio (cpal) or PulseAudio (`crates/slipstream-audio`).
 * **File streams:** every later bi-stream starts with a `StreamOpen` request
   (`List`, `Places`, `Download`, `Upload`, `MakeDir`) and gets a
@@ -606,9 +611,10 @@ Frame acknowledgements cannot advance past the last issued sequence.
   before file transfers, so a big copy can't freeze the picture.
 * **Big screens:** OpenH264 takes at most 4K by area, so larger screens
   (5120×1440, 5K) are scaled down to fit before encoding.
-* **Encoder mode:** OpenH264 runs in its camera mode, on up to 8 threads.
-  Its screen-content mode was about 3× slower on desktop content, ignored
-  extra threads, and was no sharper once the picture settles.
+* **Encoder mode:** OpenH264 normally runs in its camera mode, on up to 8
+  threads. Its screen-content mode was about 3× slower on desktop content,
+  ignored extra threads, and was no sharper once the picture settles, so it
+  is used only on slow links (see *Screen-content mode* above).
   `crates/slipstream-codec/examples/encode_bench.rs` measures modes for
   speed and PSNR.
 * **Adaptive resolution** (Speed and Low bandwidth presets only; Balanced
@@ -645,7 +651,7 @@ existing active-console-session backend and require no portal approval.
 | Linux (Wayland) | xdg-desktop-portal ScreenCast + PipeWire, pointer embedded by the compositor | RemoteDesktop portal |
 | Linux (service) | The graphics card's framebuffers through KMS ioctls (`kms.rs`), linear layouts only; pointer not included | Kernel input devices (`uinput.rs`) |
 | Linux (X11) | MIT-SHM (GetImage fallback) via pure-Rust `x11rb`, RandR monitors, pointer composited from XFixes | XTest via `enigo` |
-| Windows | DXGI Desktop Duplication of our own (`win_dxgi.rs`, one copy per frame, created per session); under the service, DXGI on the normal desktop and a reusable GDI capturer (`win_gdi.rs`) on the login screen and UAC's secure desktop. Pointer composited by us (`win_cursor.rs`) | `SendInput` via `enigo` |
+| Windows | DXGI Desktop Duplication of our own (`win_dxgi.rs`, created per session; the picture stays on the graphics card until a frame is sent, then is read once, straight into the encoder's buffer); under the service, DXGI on the normal desktop and a reusable GDI capturer (`win_gdi.rs`) on the login screen and UAC's secure desktop. Pointer composited by us (`win_cursor.rs`) | `SendInput` via `enigo` |
 | macOS | ScreenCaptureKit via `xcap` | CGEvent via `enigo` |
 | Android (issue 09) | MediaProjection + bounded ImageReader frames, software H.264 | AccessibilityService with active full-display sharing and explicit enablement |
 

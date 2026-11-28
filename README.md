@@ -46,7 +46,9 @@ the same signature before installing anything.
   with a relay fallback. H.264 video, encoded on the graphics card where
   there is one (NVIDIA NVENC; AMD and Intel through VA-API on Linux) and on
   the processor otherwise, and drawn on the GPU; a frame-ack pacing loop
-  keeps latency low instead of letting frames queue up.
+  keeps latency low instead of letting frames queue up. Slow, lossy links
+  (down to a few hundred kbit/s with long round trips) stay usable:
+  bitrate follows what gets through, and scrolling is coded as scrolling.
 - **Full control** — mouse, wheel, keyboard (physical keys, works across
   layouts), Ctrl+Alt+Del and other special keys. A computer's screens open
   as tabs of their own: drag one out to put each remote screen on a
@@ -223,7 +225,8 @@ protocol, the latency control loop and the platform backends.
   through a gateway
 - Hardware encoding: Media Foundation proven on real AMD and Intel Windows
   machines (it's opt-in until then), VideoToolbox on Macs, Android
-- Android host audio/clipboard/files and self-updates
+- Android host audio/clipboard/files; sound from Mac hosts
+- Resuming an interrupted large file from where it stopped
 - Windows and macOS code signing
 
 ## License
