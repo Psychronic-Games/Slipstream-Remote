@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-03, at **0.40.0** (build 233, published 2026-12-03).
+*Updated 2026-12-03, at **0.40.1** (build 235, published 2026-12-03).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -68,12 +68,18 @@ The first, on December 3: every link between two networks was relayed
 ran the address-discovery service iroh needs for hole punching. **0.40.0**
 adds it to `slipstream-server` (UDP 7842) with the apps' side, checked
 between two emulated routers (`scripts/test-nat-direct.py`: DIRECT with it,
-RELAY without). **Not yet tried on the live stations or real routers.**
+RELAY without). Confirmed by the user the same day: a link to a server
+deep inside a clinic's network went DIRECT at 30 ms. Motion was still
+uneven; **0.40.1** adds a playout buffer on the viewer and an even frame
+beat and fine timers on the host (the Windows host side is untried on real
+Windows as yet).
 
 ## Recent releases
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.40.1**: even frame pacing (viewer playout buffer; hosts keep an even
+  beat, the frame-rate limit is exact, 1 ms timers on Windows).
 - **0.40.0**: links between different networks connect directly (address
   discovery beside the relay, UDP 7842; stations and apps both need it).
 - **0.39.1**: relayed links smoother (no Nagle on the relay's hops, no slow

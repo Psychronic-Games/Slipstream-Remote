@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.40.1 — 2026-12-03
+
 - **Even frame pacing.** Motion could speed up and slow down many times a
   second even at a full frame rate, and the pointer moved in fits and
   starts. Three causes, all fixed:
