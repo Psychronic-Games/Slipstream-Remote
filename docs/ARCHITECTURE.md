@@ -659,6 +659,27 @@ Frame acknowledgements cannot advance past the last issued sequence.
   one line with the link's figures plus the host's every 30 s.
 * **Buffers:** captured frames are copied into recycled buffers (the frame
   slot keeps a small pool), so 4K capture doesn't allocate 33 MB a frame.
+* **Even pacing, host:** frames are taken on an even beat
+  (`slipstream_platform::pace::Cadence`), in the DXGI and recorder capture
+  loops and in the encode loop: each is due one interval after the last
+  was due, and after a pause the beat starts from the first frame. The
+  gates before 0.40.1 passed a frame once 80% (capture) or 90% (encoding) of
+  the interval had gone by, so the wake-up source set the pace (13–21 ms
+  gaps, over 60 fps at "60"). `FineTimers` holds Windows' timer resolution
+  at 1 ms while encoding: by default short waits round up to 15.6 ms,
+  which is how often the pointer was read.
+* **Even pacing, viewer** (`playout.rs`): a decoded frame is shown at its
+  capture time (`VideoFrame::timestamp_us`, stamped when the frame was
+  taken, before encoding) plus the shortest trip seen in the last 10 s
+  plus a margin: the 95th percentile of the last 120 frames' lateness,
+  reached quickly, given up slowly, 50 ms at most. A later frame is shown
+  at once; a jump of over a second in the trip is a new stream. A thread
+  of its own does the waiting, so decoding and acknowledgements (which
+  rate control times) are never delayed. `ViewerStats` carries the spread
+  of the gaps between frames as they arrived and as shown, and the margin;
+  `slipstream connect` prints them (`pacing A>B ms +M`) and
+  `scripts/test-slow-link.py` has jittery links to measure with.
+  `SLIPSTREAM_NO_SMOOTHING=1` turns it off.
 * **Display:** the viewer presents with a one-frame swap chain queue.
 
 ## Platform backends

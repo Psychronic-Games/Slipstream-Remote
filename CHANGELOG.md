@@ -13,6 +13,26 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Even frame pacing.** Motion could speed up and slow down many times a
+  second even at a full frame rate, and the pointer moved in fits and
+  starts. Three causes, all fixed:
+  - **The viewer showed each frame the moment it arrived.** Uneven arrivals
+    (the network, or a computer that takes longer over some frames) went
+    straight to the screen. Frames are now shown at the pace they were
+    captured, held back by just enough to cover the recent unevenness: next
+    to nothing on a steady link, at most 50 ms. Measured on a 30 ms link
+    with 6 ms of jitter: frames arrive ±5 ms apart from even and are shown
+    ±0.1 ms, 12 ms later; on a local network it adds about 1 ms. The stats
+    tooltip says when and how much. Needs this version on both computers
+    to cover uneven encoding as well as the network.
+  - **The frame-rate limit let frames go up to 20% early**, so whatever
+    woke the capture set the pace: gaps of 13 to 21 ms at "60 a second",
+    and more than 60 frames in a busy second. Frames now leave on an even
+    beat, and the maximum frame rate is the maximum.
+  - **Windows hosts read the pointer on the system's coarse timer** (every
+    15.6 ms, out of step with the frames). Waits are now accurate to a
+    millisecond while a screen is shared.
+
 ## 0.40.0 — 2026-12-03
 
 - **Links between different networks connect directly.** Until now a link

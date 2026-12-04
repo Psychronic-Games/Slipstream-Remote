@@ -542,9 +542,13 @@ fn encode_loop(
     // The newest frame rate control skipped. Damage-driven capture may send
     // nothing more once the screen goes still, so it's retried then.
     let mut skipped: Option<RawFrame> = None;
-    // When the last frame was *taken* (not sent), so encode time doesn't
-    // stretch the frame interval.
-    let mut last_taken = Instant::now() - Duration::from_secs(1);
+    // When the last frame was *taken* (not sent): the time the viewer shows
+    // it by (see `playout`), so encode time doesn't make motion uneven.
+    let mut last_taken: Instant;
+    // Frames are taken on an even beat (see `Cadence`), never early.
+    let mut cadence =
+        slipstream_platform::pace::Cadence::new(Duration::from_secs_f64(1.0 / applied.max_fps.clamp(1, 240) as f64));
+    let _fine_timers = slipstream_platform::pace::FineTimers::hold();
     // Named after what encodes (graphics card or processor), for the viewer's statistics.
     let mut pace = slipstream_platform::pace::Pace::new(encoder.backend());
     let mut waited_viewer = slipstream_platform::pace::Pace::new("waiting for the viewer");
@@ -570,8 +574,11 @@ fn encode_loop(
             continue;
         }
         waited_viewer.add(t.elapsed());
-        // Pace to max_fps (with slack for capture jitter).
-        if let Some(rest) = frame_interval.mul_f32(0.9).checked_sub(last_taken.elapsed()) {
+        // Pace to max_fps: the next frame is taken when it's due, or as
+        // soon after as the screen changes.
+        cadence.set_interval(frame_interval);
+        let rest = cadence.wait();
+        if !rest.is_zero() {
             thread::sleep(rest);
         }
 
@@ -611,6 +618,7 @@ fn encode_loop(
             }
         };
         last_taken = Instant::now();
+        cadence.tick();
 
         // Adaptive bitrate (only in automatic mode).
         if applied.bitrate_kbps == 0 {
@@ -712,7 +720,7 @@ fn encode_loop(
             keyframe: encoded.keyframe,
             width: encoded.width,
             height: encoded.height,
-            timestamp_us: start.elapsed().as_micros() as u64,
+            timestamp_us: last_taken.saturating_duration_since(start).as_micros() as u64,
             data: encoded.data,
         };
         if !send_interruptibly(&out, msg, &stop) {

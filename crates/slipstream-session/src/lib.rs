@@ -17,6 +17,7 @@ pub mod management;
 pub mod meetings;
 pub mod network;
 mod network_names;
+mod playout;
 pub mod power;
 pub mod preview;
 pub mod support;

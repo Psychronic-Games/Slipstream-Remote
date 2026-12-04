@@ -113,6 +113,12 @@ pub struct ViewerStats {
     /// Host capture → displayed on this machine is not measurable without
     /// synced clocks; this is decode time per frame instead.
     pub decode_ms: f32,
+    /// How unevenly frames arrived and were shown over the last second
+    /// (the standard deviation of the gaps between them, ms), and the delay
+    /// the playout buffer added to even them out.
+    pub arrival_spread_ms: f32,
+    pub shown_spread_ms: f32,
+    pub smoothing_ms: f32,
     /// The host's video stages (empty for hosts from before 0.6.2).
     pub host: Vec<slipstream_core::proto::PaceStage>,
 }
@@ -160,9 +166,10 @@ fn host_pace_text(stages: &[slipstream_core::proto::PaceStage]) -> String {
 #[derive(Default)]
 pub struct FrameShared {
     latest: Mutex<Option<Arc<YuvFrame>>>,
-    /// A frame already shown and no longer held by anything: the decoder
-    /// fills the next one into its buffers.
-    spare: Mutex<Option<YuvFrame>>,
+    /// Frames already shown and no longer held by anything: the decoder
+    /// fills the next ones into their buffers (a few: frames wait their
+    /// turn in the playout buffer).
+    spare: Mutex<Vec<YuvFrame>>,
     serial: AtomicU64,
     repaint: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
@@ -176,7 +183,7 @@ impl FrameShared {
 
     /// Called whenever a new frame arrives (e.g. `egui::Context::request_repaint`).
     fn take_spare(&self) -> Option<YuvFrame> {
-        self.spare.lock().unwrap().take()
+        self.spare.lock().unwrap().pop()
     }
 
     pub fn set_repaint(&self, f: impl Fn() + Send + Sync + 'static) {
@@ -194,7 +201,10 @@ impl FrameShared {
         if let Some(old) = old
             && let Ok(old) = Arc::try_unwrap(old)
         {
-            *self.spare.lock().unwrap() = Some(old);
+            let mut spare = self.spare.lock().unwrap();
+            if spare.len() < 3 {
+                spare.push(old);
+            }
         }
         let repaint = self.repaint.lock().unwrap().clone();
         if let Some(f) = repaint {
@@ -728,6 +738,48 @@ struct VideoCounters {
     dims: Arc<Mutex<(u32, u32)>>,
     /// Decoders running: the frame rate shown is per picture.
     live: Arc<AtomicU64>,
+    /// How evenly frames arrive and are shown (see `playout`).
+    pacing: Arc<Mutex<Pacing>>,
+}
+
+/// Frame pacing since the last statistics: the spread of the intervals
+/// between frames as they arrived and as they were shown, and the delay
+/// the playout buffer is adding.
+#[derive(Default)]
+struct Pacing {
+    arrived: Spread,
+    shown: Spread,
+    margin: Duration,
+}
+
+/// Standard deviation of the intervals between events, while they keep
+/// coming (a gap of a tenth of a second is a pause, not unevenness).
+#[derive(Default)]
+struct Spread {
+    last: Option<Instant>,
+    n: u32,
+    sum: f64,
+    squares: f64,
+}
+
+impl Spread {
+    fn add(&mut self, at: Instant) {
+        if let Some(last) = self.last.replace(at) {
+            let ms = at.saturating_duration_since(last).as_secs_f64() * 1000.0;
+            if ms < 100.0 {
+                self.n += 1;
+                self.sum += ms;
+                self.squares += ms * ms;
+            }
+        }
+    }
+
+    /// Milliseconds of spread since the last call.
+    fn take(&mut self) -> f32 {
+        let (n, sum, squares) = (self.n as f64, self.sum, self.squares);
+        (self.n, self.sum, self.squares) = (0, 0.0, 0.0);
+        if n < 2.0 { 0.0 } else { (squares / n - (sum / n).powi(2)).max(0.0).sqrt() as f32 }
+    }
 }
 
 /// Starts a decoder thread for one stream's frames.
@@ -797,12 +849,13 @@ async fn session(
     // Video: network → decoder thread(s).
     let (dec_tx, mut dec_rx) = mpsc::unbounded_channel::<DecoderOut>();
     let counters = VideoCounters::default();
-    let (bytes_rx, decode_us, decoded, dims, live) = (
+    let (bytes_rx, decode_us, decoded, dims, live, pacing) = (
         counters.bytes.clone(),
         counters.decode_us.clone(),
         counters.decoded.clone(),
         counters.dims.clone(),
         counters.live.clone(),
+        counters.pacing.clone(),
     );
     let video_task = if multi {
         tokio::spawn(receive_screens(conn.clone(), video.screens, dec_tx, counters))
@@ -991,6 +1044,10 @@ async fn session(
                 let frames = (f1 - f0).max(1);
                 let host = host_pace.lock().unwrap().clone();
                 let decode_ms = decode_us.swap(0, Ordering::Relaxed) as f32 / 1000.0 / frames as f32;
+                let (arrival_spread_ms, shown_spread_ms, smoothing_ms) = {
+                    let mut p = pacing.lock().unwrap();
+                    (p.arrived.take(), p.shown.take(), p.margin.as_secs_f32() * 1000.0)
+                };
                 // Several screens at once: the rate of each picture (the
                 // bandwidth stays the total).
                 let pictures = live.load(Ordering::Relaxed).max(1) as f32;
@@ -1021,6 +1078,9 @@ async fn session(
                     width,
                     height,
                     decode_ms,
+                    arrival_spread_ms,
+                    shown_spread_ms,
+                    smoothing_ms,
                     host,
                 }));
                 last_stats = (Instant::now(), b1, f1);
@@ -1048,8 +1108,29 @@ fn decode_loop(
     frames: Arc<FrameShared>,
     counters: VideoCounters,
 ) {
-    let VideoCounters { decode_us, decoded, dims, live, .. } = counters;
+    let VideoCounters { decode_us, decoded, dims, live, pacing, .. } = counters;
     live.fetch_add(1, Ordering::Relaxed);
+    // Decoded frames wait here for their moment (see `playout`), so the
+    // decoder and its acknowledgements never do.
+    let (show_tx, show_rx) = std::sync::mpsc::channel::<(YuvFrame, Instant)>();
+    let shower = {
+        let (frames, pacing) = (frames.clone(), pacing.clone());
+        thread::Builder::new().name("playout".into()).spawn(move || {
+            let _fine_timers = slipstream_platform::pace::FineTimers::hold();
+            while let Ok((frame, at)) = show_rx.recv() {
+                if let Some(wait) = at.checked_duration_since(Instant::now()) {
+                    thread::sleep(wait);
+                }
+                frames.publish(frame);
+                pacing.lock().unwrap().shown.add(Instant::now());
+            }
+        })
+    };
+    if let Err(e) = &shower {
+        tracing::error!("playout thread failed to start: {e}");
+        return;
+    }
+    let mut playout = crate::playout::Playout::new();
     struct Live(Arc<AtomicU64>);
     impl Drop for Live {
         fn drop(&mut self) {
@@ -1078,7 +1159,16 @@ fn decode_loop(
                 decode_us.fetch_add(t.elapsed().as_micros() as u64, Ordering::Relaxed);
                 decoded.fetch_add(1, Ordering::Relaxed);
                 *dims.lock().unwrap() = (yuv.width, yuv.height);
-                frames.publish(yuv);
+                let arrived = Instant::now();
+                let show_at = playout.schedule(frame.timestamp_us, arrived);
+                {
+                    let mut pacing = pacing.lock().unwrap();
+                    pacing.arrived.add(arrived);
+                    pacing.margin = playout.margin();
+                }
+                if show_tx.send((yuv, show_at)).is_err() {
+                    return;
+                }
             }
             Ok(None) => {}
             Err(e) => {

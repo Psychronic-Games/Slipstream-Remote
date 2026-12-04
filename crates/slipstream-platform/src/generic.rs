@@ -214,14 +214,17 @@ fn record(
     min_interval: Duration,
     origin: (i32, i32),
 ) -> bool {
-    let poll = (min_interval / 2).max(Duration::from_millis(4));
-    let mut last = Instant::now() - min_interval;
+    let poll = (min_interval / 4).max(Duration::from_millis(4));
+    let mut cadence = crate::pace::Cadence::new(min_interval);
     let mut clean = None;
     let mut dirty = false;
     let mut shown = None;
+    let mut waiting = false;
     let mut pace = crate::pace::Pace::new(if cfg!(windows) { "screen capture (DXGI)" } else { "screen capture" });
     while !producer.is_closed() {
-        match frames.recv_timeout(poll) {
+        // With a frame waiting for its beat, wake exactly then.
+        let timeout = if waiting { cadence.wait().clamp(Duration::from_millis(1), poll) } else { poll };
+        match frames.recv_timeout(timeout) {
             Ok(f) => {
                 clean = Some(frames.try_iter().last().unwrap_or(f));
                 dirty = true;
@@ -231,10 +234,13 @@ fn record(
         }
         let Some(f) = &clean else { continue };
         let pointer = pointer_now();
-        if !(dirty || pointer != shown) || last.elapsed() < min_interval.mul_f32(0.8) {
+        waiting = dirty || pointer != shown;
+        if !waiting || !cadence.wait().is_zero() {
             continue;
         }
-        last = Instant::now();
+        cadence.tick();
+        waiting = false;
+        let last = Instant::now();
         dirty = false;
         shown = pointer;
         let mut data = producer.buffer(f.raw.len());
@@ -306,14 +312,17 @@ fn dxgi_frames(
     min_interval: Duration,
     origin: (i32, i32),
 ) -> bool {
-    let poll = (min_interval / 2).max(Duration::from_millis(4)).as_millis() as u32;
-    let mut last = Instant::now() - min_interval;
+    let poll = (min_interval / 4).max(Duration::from_millis(4));
+    let mut cadence = crate::pace::Cadence::new(min_interval);
     let mut size = None;
     let mut dirty = false;
     let mut shown = None;
+    let mut waiting = false;
     let mut pace = crate::pace::Pace::new("screen capture (DXGI)");
     while !producer.is_closed() {
-        match dup.next(poll) {
+        // With a frame waiting for its beat, wake exactly then.
+        let timeout = if waiting { cadence.wait().clamp(Duration::from_millis(1), poll) } else { poll };
+        match dup.next(timeout.as_millis().max(1) as u32) {
             Ok(Some(s)) => {
                 size = Some(s);
                 dirty = true;
@@ -323,10 +332,13 @@ fn dxgi_frames(
         }
         let Some((w, h)) = size else { continue };
         let pointer = pointer_now();
-        if !(dirty || pointer != shown) || last.elapsed() < min_interval.mul_f32(0.8) {
+        waiting = dirty || pointer != shown;
+        if !waiting || !cadence.wait().is_zero() {
             continue;
         }
-        last = Instant::now();
+        cadence.tick();
+        waiting = false;
+        let last = Instant::now();
         dirty = false;
         shown = pointer;
         // Read straight from the graphics card's copy into the frame sent.

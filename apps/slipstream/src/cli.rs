@@ -341,8 +341,9 @@ pub async fn connect(
                 Some(ViewerEvent::Stats(s)) => {
                     total_frames += s.fps;
                     println!(
-                        "{:>4}x{:<4} {:>5.1} fps {:>7.0} kbps  rtt {:>5.1} ms  decode {:>4.1} ms  {}{}",
+                        "{:>4}x{:<4} {:>5.1} fps {:>7.0} kbps  rtt {:>5.1} ms  decode {:>4.1} ms  pacing {:>4.1}>{:<4.1} ms +{:.1}  {}{}",
                         s.width, s.height, s.fps, s.kbps, s.rtt_ms, s.decode_ms,
+                        s.arrival_spread_ms, s.shown_spread_ms, s.smoothing_ms,
                         if s.relayed { "RELAY" } else { "DIRECT" },
                         s.host
                             .iter()

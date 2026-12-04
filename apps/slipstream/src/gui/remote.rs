@@ -2288,6 +2288,12 @@ impl Link {
             if s.relayed { "through a relay" } else { "direct connection" },
             s.decode_ms
         );
+        if s.smoothing_ms >= 0.5 {
+            details.push_str(&format!(
+                "\nFrames arrive unevenly (±{:.0} ms): shown {:.0} ms later, at an even pace",
+                s.arrival_spread_ms, s.smoothing_ms
+            ));
+        }
         if s.relayed {
             details.push_str(if s.public_address {
                 "\nNo direct path has opened: a router or firewall at one end doesn't let it through."

@@ -10,8 +10,11 @@ headless viewer (`slipstream connect`) all talk through it. The host shows
 a scrolling page of text (SLIPSTREAM_TEST_BUSY), encoded on the processor
 unless --hardware. Prints, per link: seconds to the first picture, frames a
 second after it, seconds frozen, the round trip, and whether the session
-dropped. Needs `unshare`, `tc` and `ip` (iproute2); netem shapes both
-directions on loopback together.
+dropped, and how evenly frames arrived and were shown (the spread of the
+gaps between them, and the delay the viewer's playout buffer added;
+SLIPSTREAM_NO_SMOOTHING=1 turns the buffer off to compare). Needs
+`unshare`, `tc` and `ip` (iproute2); netem shapes both directions on
+loopback together.
 
 --relay forces both apps through the server's relay (SLIPSTREAM_RELAY_ONLY)
 and shapes only traffic to and from the server's port: the legs that cross
@@ -34,6 +37,8 @@ LINKS = [
     ('LAN', ''),
     ('20 Mbit/s, 30 ms', 'delay 15ms rate 20mbit limit 500'),
     ('120 ms', 'delay 60ms 3ms'),
+    ('30 ms, uneven (jitter 6 ms)', 'delay 15ms 6ms'),
+    ('60 ms, uneven (jitter 10 ms)', 'delay 30ms 10ms'),
     ('2 Mbit/s, 80 ms, 0.5% loss', 'delay 40ms 5ms loss 0.5% rate 2mbit limit 150'),
     ('1 Mbit/s, 200 ms, 2% loss', 'delay 100ms 20ms loss 2% rate 1mbit limit 100'),
     ('600 kbit/s, 250 ms, 1% loss', 'delay 125ms 10ms loss 1% rate 600kbit limit 100'),
@@ -130,7 +135,12 @@ def summary(text):
     # Bursts: seconds whose traffic jumped well above the one before (a
     # burst starting), after the first picture has settled (5 s).
     starts = [fps[i] for i in range(max(first or 0, 5), len(fps)) if kbps[i] > 2.5 * max(kbps[i - 1], 1)]
+    # How unevenly frames arrived and were shown (ms), and the delay added.
+    pacing = re.findall(r'pacing\s+([\d.]+)>([\d.]+)\s+ms \+([\d.]+)', text)
+    half = pacing[len(pacing) // 2:]
+    mean = lambda i: sum(float(p[i]) for p in half) / len(half) if half else 0.0
     return {
+        'arrived': mean(0), 'shown': mean(1), 'held': mean(2),
         'burst': sum(starts) / len(starts) if starts else None,
         'first': '-' if first is None else f'{first} s',
         'fps': sum(after) / max(len(after), 1),
@@ -158,7 +168,7 @@ def main():
     if not args.hardware:
         os.environ['SLIPSTREAM_NO_HWENC'] = '1'
     burst = f' {"burst start":>12}' if args.bursts else ''
-    print(f'{"link":36} {"first picture":>14} {"fps":>6}{burst} {"frozen":>7} {"rtt":>8}')
+    print(f'{"link":36} {"first picture":>14} {"fps":>6}{burst} {"frozen":>7} {"rtt":>8} {"pacing: arrived > shown (held)":>32}')
     links = [(n, shape) for n, shape in (RELAY_LINKS if args.relay else LINKS) if not args.only or args.only in n]
     for name, shape in [link for link in links for _ in range(args.repeat)]:
         with tempfile.NamedTemporaryFile('r', suffix='.txt') as out:
@@ -172,6 +182,7 @@ def main():
             (args.keep / (re.sub(r'[^\w]+', '-', name).strip('-') + '.txt')).write_text(text)
         burst = (f' {s["burst"]:12.1f}' if s['burst'] is not None else f' {"-":>12}') if args.bursts else ''
         print(f'{name:36} {s["first"]:>14} {s["fps"]:6.1f}{burst} {s["frozen"]:5} s {s["rtt"]:6.0f} ms'
+              f'   ±{s["arrived"]:4.1f} > ±{s["shown"]:4.1f} ms (+{s["held"]:.1f} ms)'
               + ('  DROPPED' if s['dropped'] else ''), flush=True)
 
 
