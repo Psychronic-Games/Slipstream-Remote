@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-11-27, at **0.39.0** (build 228, published 2026-11-19).
+*Updated 2026-12-03, at **0.40.0** (build 233, published 2026-12-03).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -65,8 +65,8 @@ performance, measured with emulated links (delay, loss, bandwidth):
 The user is testing 0.39.x on real machines; findings from that come first.
 The first, on December 3: every link between two networks was relayed
 (direct only on one LAN), which felt sluggish even after 0.39.1. No station
-ran the address-discovery service iroh needs for hole punching. Unreleased
-work adds it to `slipstream-server` (UDP 7842) with the apps' side, checked
+ran the address-discovery service iroh needs for hole punching. **0.40.0**
+adds it to `slipstream-server` (UDP 7842) with the apps' side, checked
 between two emulated routers (`scripts/test-nat-direct.py`: DIRECT with it,
 RELAY without). **Not yet tried on the live stations or real routers.**
 
@@ -74,6 +74,10 @@ RELAY without). **Not yet tried on the live stations or real routers.**
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.40.0**: links between different networks connect directly (address
+  discovery beside the relay, UDP 7842; stations and apps both need it).
+- **0.39.1**: relayed links smoother (no Nagle on the relay's hops, no slow
+  start after a pause).
 - **0.39.0**: slow links, one-time-password reconnects, sound, smoother
   redraws, X11 resizes, station hardening, UI pass (above).
 - **0.38.0**: a computer's screens each in a tab of their own (drag one

@@ -1,6 +1,6 @@
 # Open issues
 
-The work queue, reviewed 2026-11-27 against published **0.39.0, build 228**. Each
+The work queue, reviewed 2026-12-03 against published **0.40.0, build 233**. Each
 file is one issue: background, tasks or a test checklist, a "done when" where
 it applies, and pointers into the code.
 The repository is public on GitHub, but these haven't been filed there yet:

@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.40.0 — 2026-12-03
+
 - **Links between different networks connect directly.** Until now a link
   was only direct when both computers were on the same network; between two
   homes or offices everything went through the station's relay (the stats
