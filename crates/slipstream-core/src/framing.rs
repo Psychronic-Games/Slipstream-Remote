@@ -86,7 +86,8 @@ pub async fn expect_msg<T: DeserializeOwned>(recv: &mut RecvStream) -> Result<T>
 
 /// [`expect_msg_max`] for a message that may carry optional extras after it
 /// in the same frame (see `proto::HelloExtras`). Missing extras, or ones
-/// that don't decode, read as the default.
+/// that don't decode, read as the default; so do fields the sender is too
+/// old to know.
 pub async fn expect_msg_with_extras<T: DeserializeOwned, E: DeserializeOwned + Default>(
     recv: &mut RecvStream,
     max: usize,
@@ -104,7 +105,16 @@ pub async fn expect_msg_with_extras<T: DeserializeOwned, E: DeserializeOwned + D
 
 fn decode_with_extras<T: DeserializeOwned, E: DeserializeOwned + Default>(body: &[u8]) -> Result<(T, E)> {
     let (msg, rest) = postcard::take_from_bytes::<T>(body)?;
-    let extras = if rest.is_empty() { E::default() } else { postcard::from_bytes(rest).unwrap_or_default() };
+    // An older peer's extras end before the fields added since: those read
+    // as their defaults (postcard writes false, 0 and "empty" as a zero
+    // byte), rather than the whole lot being thrown away.
+    let extras = if rest.is_empty() {
+        E::default()
+    } else {
+        let mut padded = rest.to_vec();
+        padded.resize(rest.len() + 64, 0);
+        postcard::from_bytes(&padded).unwrap_or_default()
+    };
     Ok((msg, extras))
 }
 
@@ -124,7 +134,7 @@ mod tests {
 
     #[test]
     fn hello_extras_stay_compatible_both_ways() {
-        let extras = HelloExtras { chat_only: true };
+        let extras = HelloExtras { chat_only: true, local_pointer: true };
         let with = postcard::to_stdvec(&(hello(), extras.clone())).unwrap();
         let without = postcard::to_stdvec(&hello()).unwrap();
 
@@ -138,6 +148,13 @@ mod tests {
         assert_eq!(read, extras);
         let (_, read) = decode_with_extras::<ViewerMsg, HelloExtras>(&without).unwrap();
         assert_eq!(read, HelloExtras::default());
+
+        // A viewer from before `local_pointer` sent one field: it still
+        // counts, and the newer one reads as off.
+        let mut older = without.clone();
+        older.push(1);
+        let (_, read) = decode_with_extras::<ViewerMsg, HelloExtras>(&older).unwrap();
+        assert_eq!(read, HelloExtras { chat_only: true, local_pointer: false });
 
         // Unreadable extras fall back to the default rather than failing.
         let mut junk = without.clone();

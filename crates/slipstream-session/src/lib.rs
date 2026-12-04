@@ -1005,7 +1005,7 @@ mod tests {
         let err = format!("{:#}", bad.err().unwrap());
         assert!(err.contains("wrong password"), "unexpected error: {err}");
 
-        let (session, _events) = viewer.connect_direct(addr, "correct horse battery", |_| {}).await.unwrap();
+        let (session, mut events) = viewer.connect_direct(addr, "correct horse battery", |_| {}).await.unwrap();
         assert_eq!(session.info().host_name, "host");
         let frames = session.frames();
 
@@ -1042,6 +1042,27 @@ mod tests {
             })
         });
         assert!(moved, "pointer movement did not reach the host");
+
+        // The host's pointer comes apart from the picture, for the viewer
+        // to draw itself: its shape first, then where it is, in the
+        // display's pixels.
+        let (mut shapes, mut at) = (Vec::new(), None);
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while at != Some((0, 959, 180)) {
+            match tokio::time::timeout_at(deadline, events.recv()).await {
+                Ok(Some(ViewerEvent::PointerShape { id, width, height, rgba, .. })) => {
+                    assert_eq!(rgba.len(), (width * height * 4) as usize);
+                    shapes.push(id);
+                }
+                Ok(Some(ViewerEvent::Pointer { shape, at: place })) => {
+                    assert!(shapes.contains(&shape), "a pointer's shape arrives before it");
+                    at = place;
+                }
+                Ok(Some(_)) => {}
+                other => panic!("the host's pointer never arrived: {other:?} (last {at:?})"),
+            }
+        }
+        assert_eq!(shapes.len(), 1, "a shape is sent once");
 
         drop(session);
         viewer.shutdown().await;

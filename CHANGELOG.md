@@ -13,6 +13,41 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **The pointer moves with your hand.** The remote computer's pointer was
+  part of its picture, so it reached you a round trip late, after encoding
+  and decoding: on a 60 ms link it trailed your hand by a tenth of a second
+  however smooth the video. Windows and Linux (X11) computers now send
+  their pointer's shape and position apart from the picture, and it's drawn
+  on your side, under your own mouse, the moment you move it (arrow, text
+  beam, resize arrows and all, at the size they have over there).
+  - If someone at the other computer moves the mouse, their pointer shows
+    too, a little fainter, where they have it; while you only watch, it's
+    the only one.
+  - Moving the pointer over a still screen no longer sends video at all.
+  - Phones: the trackpad's pointer takes the remote pointer's shape.
+  - Needs this version on both computers. Computers sharing through
+    Wayland's screen sharing, Macs, phones and the Linux service at the
+    login screen show their pointer as before, as do older apps.
+- **Themes for stations.** A station's pages (the download page and the
+  admin console) can look like something other than a starship: the first
+  new theme is **Wasteland**, a green phosphor terminal with scanlines,
+  amber warnings and bracketed keys. LCARS stays the default.
+  - **Settings → Theme** sets it for the station; **Settings → My theme**
+    lets each technician pick their own for the console, whatever the
+    station uses.
+  - A standalone `slipstream-server` takes `--theme wasteland` (or
+    `SLIPSTREAM_THEME`) for its own status page.
+  - Stations only for now: the apps keep their LCARS console.
+- **Phones: zoom in as far as you need.** Zoom stopped at eight times the
+  fitted picture, which on an upright phone showing a wide desktop was
+  barely larger than filling the screen: icons stayed too small to tap. It
+  now goes on until a pixel of the remote screen is three points here (a
+  small icon becomes a full fingertip), however small the desktop starts.
+  In trackpad mode the view follows the pointer as you slide it, as before.
+- **Chat-only links from apps a version behind** stay chat-only when a
+  newer option is added to the link's greeting (a newer computer read the
+  older, shorter greeting as having no options at all).
+
 ## 0.40.1 — 2026-12-03
 
 - **Even frame pacing.** Motion could speed up and slow down many times a

@@ -125,6 +125,34 @@ pub struct Pointer {
     pos: (i32, i32),
 }
 
+impl Pointer {
+    /// What names this pointer's shape (its cursor handle).
+    pub fn key(&self) -> u64 {
+        self.handle as u64
+    }
+
+    /// Its place on the monitor at `origin` of `size` pixels, if it's there.
+    pub fn on_screen(&self, origin: (i32, i32), size: (u32, u32)) -> Option<(i32, i32)> {
+        let at = (self.pos.0 - origin.0, self.pos.1 - origin.1);
+        ((0..size.0 as i32).contains(&at.0) && (0..size.1 as i32).contains(&at.1)).then_some(at)
+    }
+}
+
+/// The pointer's picture, for a viewer that draws it itself. One that can't
+/// be read (another session's, say) is the arrow.
+pub fn shape(pointer: Pointer) -> Option<crate::pointer::RawShape> {
+    // SAFETY: cursor handles are shared system objects; a stale one just
+    // makes GetIconInfo fail.
+    let c = unsafe { load(pointer.handle as HCURSOR).or_else(|| load(arrow())) }?;
+    Some(crate::pointer::RawShape {
+        width: c.w.max(0) as u32,
+        height: c.h.max(0) as u32,
+        hot_x: c.hot.0.max(0) as u32,
+        hot_y: c.hot.1.max(0) as u32,
+        rgba: c.rgba,
+    })
+}
+
 /// The standard arrow (a shared system cursor).
 fn arrow() -> HCURSOR {
     // SAFETY: loads a predefined cursor; no instance, nothing to free.
@@ -223,6 +251,14 @@ mod tests {
             CACHE.with(|cache| *cache.borrow_mut() = None);
             draw(&mut frame, 64, 64, 64 * 4, (100, 100), p, true);
             assert!(frame.chunks(4).any(|px| px[..3] != [128, 128, 128]), "pointer was drawn");
+
+            // The same picture, for a viewer that draws the pointer itself.
+            let s = shape(p).expect("shape reads");
+            assert_eq!((s.width as i32, s.height as i32), (c.w, c.h));
+            assert_eq!(s.rgba.len(), (s.width * s.height * 4) as usize);
+            assert_eq!(p.key(), handle as u64);
+            assert_eq!(p.on_screen((100, 100), (64, 64)), Some((10 + c.hot.0, 10 + c.hot.1)));
+            assert_eq!(p.on_screen((1000, 100), (64, 64)), None);
         }
     }
 }

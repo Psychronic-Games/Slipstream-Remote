@@ -129,7 +129,34 @@ pub enum HostMsg {
     /// are now known. Sent only to viewers that sent [`HelloExtras`] (older
     /// viewers can't decode it).
     Capabilities(Capabilities),
+    // The next two go only to viewers whose `HelloExtras::local_pointer` is
+    // set, from hosts that can leave the pointer out of the picture. Such a
+    // viewer draws the pointer itself, under its own mouse, instead of
+    // seeing it a round trip late in the video.
+    /// A pointer picture, sent once before the first [`HostMsg::Pointer`]
+    /// that uses it: straight-alpha RGBA, `width * height * 4` bytes, at
+    /// most [`POINTER_MAX_EDGE`] a side.
+    PointerShape {
+        id: u32,
+        width: u16,
+        height: u16,
+        /// The pixel that points.
+        hot_x: u16,
+        hot_y: u16,
+        #[serde(with = "serde_bytes")]
+        rgba: Vec<u8>,
+    },
+    /// Where the host's pointer is: the display and its place there in that
+    /// display's pixels (`None`: on no display being streamed), and the
+    /// shape it has (0: none yet).
+    Pointer {
+        shape: u32,
+        at: Option<(u32, i32, i32)>,
+    },
 }
+
+/// The largest side of a [`HostMsg::PointerShape`].
+pub const POINTER_MAX_EDGE: u16 = 256;
 
 /// Optional additions to [`HostMsg::AuthOk`], written after it in the same
 /// message, the same way as [`HelloExtras`]: older viewers ignore them, and
@@ -156,6 +183,10 @@ pub struct HelloExtras {
     /// until the viewer asks to see or control it, so no screen-sharing
     /// prompt appears (and a phone that isn't sharing can still chat).
     pub chat_only: bool,
+    /// The viewer draws the host's pointer itself: send it
+    /// [`HostMsg::PointerShape`] and [`HostMsg::Pointer`] and leave the
+    /// pointer out of the video, where the host can.
+    pub local_pointer: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

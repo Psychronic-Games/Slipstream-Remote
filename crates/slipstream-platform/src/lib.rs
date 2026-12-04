@@ -19,6 +19,7 @@ pub mod keymap;
 pub mod machine;
 mod machine_inventory;
 pub mod pace;
+pub mod pointer;
 mod slot;
 pub mod test_pattern;
 
@@ -84,6 +85,22 @@ pub trait Backend: Send {
     /// Whether captured frames show the mouse pointer.
     fn cursor_in_video(&self) -> bool {
         false
+    }
+
+    /// Whether [`capture_pointer`](Self::capture_pointer) leaves the
+    /// pointer out of the picture and reports it on its own.
+    fn separate_pointer(&self) -> bool {
+        false
+    }
+
+    /// [`capture`](Self::capture) without the pointer in the frames: its
+    /// shape and position go to `pointer` instead, for a viewer that draws
+    /// it itself (see [`pointer`]). Only where
+    /// [`separate_pointer`](Self::separate_pointer) says so; elsewhere the
+    /// frames are as `capture` makes them and nothing is reported.
+    fn capture_pointer(&mut self, display: u32, max_fps: u32, pointer: pointer::PointerSink) -> Result<FrameStream> {
+        drop(pointer);
+        self.capture(display, max_fps)
     }
 
     /// Whether this computer can black out its own screen (privacy mode).

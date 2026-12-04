@@ -23,7 +23,10 @@ use x11rb::{
     rust_connection::RustConnection,
 };
 
-use crate::{FrameSlot, FrameStream};
+use crate::{
+    FrameSlot, FrameStream,
+    pointer::{PointerSink, RawShape},
+};
 
 fn connect() -> Result<(RustConnection, Window)> {
     let (conn, screen) = RustConnection::connect(None).context("cannot connect to the X server")?;
@@ -144,21 +147,22 @@ impl Drop for Shm {
 }
 
 /// Starts capturing `display`; frames go to the returned stream.
-pub fn capture(display: DisplayInfo, max_fps: u32) -> Result<FrameStream> {
+/// With `sink`, the pointer is left out of the frames and reported there.
+pub fn capture(display: DisplayInfo, max_fps: u32, sink: Option<PointerSink>) -> Result<FrameStream> {
     let slot = FrameSlot::new();
     let producer = slot.clone();
     let interval = Duration::from_secs_f64(1.0 / max_fps.clamp(1, 240) as f64);
     // Fail fast (before spawning) if there's no X server.
     connect()?;
     thread::Builder::new().name("x11-capture".into()).spawn(move || {
-        if let Err(e) = capture_loop(&display, interval, &producer) {
+        if let Err(e) = capture_loop(&display, interval, &producer, sink.as_ref()) {
             producer.fail(format!("X11 capture: {e:#}"));
         }
     })?;
     Ok(FrameStream::new(slot))
 }
 
-fn capture_loop(d: &DisplayInfo, interval: Duration, slot: &FrameSlot) -> Result<()> {
+fn capture_loop(d: &DisplayInfo, interval: Duration, slot: &FrameSlot, sink: Option<&PointerSink>) -> Result<()> {
     let (conn, root) = connect()?;
     let mut d = d.clone();
     let (mut w, mut h) = (d.width as u16, d.height as u16);
@@ -199,6 +203,16 @@ fn capture_loop(d: &DisplayInfo, interval: Duration, slot: &FrameSlot) -> Result
             }
         }
         let pointer = if cursor { conn.xfixes_get_cursor_image()?.reply().ok() } else { None };
+        // Reported apart from the picture, a pointer move isn't a new frame.
+        let pointer = match (sink, pointer) {
+            (Some(sink), Some(c)) => {
+                let at = (c.x as i32 - d.x, c.y as i32 - d.y);
+                let on_screen = (0..w as i32).contains(&at.0) && (0..h as i32).contains(&at.1);
+                sink.set(on_screen.then_some(at), c.cursor_serial as u64, || pointer_shape(&c));
+                None
+            }
+            (_, pointer) => pointer,
+        };
         let pointer_at = pointer.as_ref().map(|c| (c.x, c.y, c.cursor_serial));
         let grabbed = match &shm {
             Some(shm) => conn
@@ -279,6 +293,20 @@ fn capture_loop(d: &DisplayInfo, interval: Duration, slot: &FrameSlot) -> Result
     Ok(())
 }
 
+/// The cursor image (premultiplied ARGB) as straight-alpha RGBA.
+fn pointer_shape(c: &x11rb::protocol::xfixes::GetCursorImageReply) -> Option<RawShape> {
+    let rgba = c
+        .cursor_image
+        .iter()
+        .flat_map(|&p| {
+            let a = p >> 24;
+            let straight = |shift: u32| (((p >> shift) & 0xff) * 255).checked_div(a).unwrap_or(0).min(255) as u8;
+            [straight(16), straight(8), straight(0), a as u8]
+        })
+        .collect();
+    Some(RawShape { width: c.width as u32, height: c.height as u32, hot_x: c.xhot as u32, hot_y: c.yhot as u32, rgba })
+}
+
 /// Alpha-blends the (premultiplied ARGB) cursor image into a BGRX frame.
 #[allow(clippy::too_many_arguments)]
 fn draw_cursor(frame: &mut [u8], fw: i32, fh: i32, x0: i32, y0: i32, cw: i32, ch: i32, pixels: &[u32]) {
@@ -310,6 +338,21 @@ fn draw_cursor(frame: &mut [u8], fw: i32, fh: i32, x0: i32, y0: i32, cw: i32, ch
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pointer_shape_is_straight_alpha_rgba() {
+        let c = x11rb::protocol::xfixes::GetCursorImageReply {
+            width: 2,
+            height: 1,
+            xhot: 1,
+            // Opaque red; half-transparent white (premultiplied to 0x80).
+            cursor_image: vec![0xffff_0000, 0x8080_8080],
+            ..Default::default()
+        };
+        let s = pointer_shape(&c).unwrap();
+        assert_eq!((s.width, s.height, s.hot_x, s.hot_y), (2, 1, 1, 0));
+        assert_eq!(s.rgba, [255, 0, 0, 255, 255, 255, 255, 128]);
+    }
 
     #[test]
     fn cursor_blends_and_clips() {

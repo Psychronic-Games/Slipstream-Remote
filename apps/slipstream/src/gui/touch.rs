@@ -36,7 +36,13 @@ const TWO_FINGER_TAP: Duration = Duration::from_millis(300);
 /// Two fingers pinching this much (as a factor) zoom; moving this far scroll.
 const PINCH: f32 = 0.08;
 const SWIPE: f32 = 14.0;
+/// The least the picture can always be zoomed to, in fitted sizes.
 const MAX_ZOOM: f32 = 8.0;
+/// And always far enough that a remote pixel is this many points here: a
+/// 16-pixel icon is then a full fingertip (48 points). On a phone held
+/// upright, a wide desktop fits as a thin strip, and eight times that
+/// strip was still too small to tap things on.
+const POINTS_PER_PIXEL: f32 = 3.0;
 
 /// How fingers control the pointer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,11 +83,13 @@ impl Gesture {
 pub struct View {
     pub zoom: f32,
     pub offset: Vec2,
+    /// How far it can zoom in (see [`View::allow_zoom`]).
+    max_zoom: f32,
 }
 
 impl Default for View {
     fn default() -> Self {
-        Self { zoom: 1.0, offset: Vec2::ZERO }
+        Self { zoom: 1.0, offset: Vec2::ZERO, max_zoom: MAX_ZOOM }
     }
 }
 
@@ -110,10 +118,16 @@ impl View {
         self.offset = (settled.min - fit.min) / fit.size();
     }
 
+    /// Sets how far the picture can zoom in, from how small it's drawn:
+    /// `fit` shows a remote screen `width` pixels wide.
+    pub fn allow_zoom(&mut self, fit: Rect, width: u32) {
+        self.max_zoom = max_zoom(fit.width(), width);
+    }
+
     /// Zooms by `factor`, keeping the point under `center` where it is.
     pub fn zoom_about(&mut self, fit: Rect, area: Rect, center: Pos2, factor: f32) {
         let r = self.rect(fit, area);
-        let zoom = (self.zoom * factor).clamp(1.0, MAX_ZOOM);
+        let zoom = (self.zoom * factor).clamp(1.0, self.max_zoom.max(self.zoom));
         let f = zoom / self.zoom;
         let min = center - (center - r.min) * f;
         self.set(Rect::from_min_size(min, r.size() * f), fit, area);
@@ -126,6 +140,15 @@ impl View {
     pub fn zoomed(&self) -> bool {
         self.zoom > 1.0
     }
+}
+
+/// The zoom at which a remote screen `width` pixels wide, fitted into
+/// `fit_width` points, shows [`POINTS_PER_PIXEL`]; never under [`MAX_ZOOM`].
+fn max_zoom(fit_width: f32, width: u32) -> f32 {
+    if fit_width <= 0.0 {
+        return MAX_ZOOM;
+    }
+    (width as f32 * POINTS_PER_PIXEL / fit_width).clamp(MAX_ZOOM, 64.0)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -631,6 +654,38 @@ mod tests {
         let after = v.rect(FIT, AREA);
         assert!(after.min.x < before.min.x, "the view moved left to follow: {before:?} → {after:?}");
         assert!(AREA.contains(t.pointer_pos(after)));
+    }
+
+    #[test]
+    fn a_wide_desktop_on_an_upright_phone_zooms_until_its_pixels_are_finger_sized() {
+        // A 5120x1440 desktop on a phone 412 points wide: a strip 116 high.
+        let area = Rect::from_min_size(pos2(0.0, 0.0), Vec2::new(412.0, 800.0));
+        let fit = Rect::from_center_size(area.center(), Vec2::new(412.0, 116.0));
+        let mut v = View::default();
+        for _ in 0..60 {
+            v.zoom_about(fit, area, area.center(), 1.3);
+        }
+        // Without knowing the screen: eight times the strip, 0.64 points a pixel.
+        assert_eq!(v.zoom, MAX_ZOOM);
+        v.allow_zoom(fit, 5120);
+        for _ in 0..60 {
+            v.zoom_about(fit, area, area.center(), 1.3);
+        }
+        let per_pixel = v.rect(fit, area).width() / 5120.0;
+        assert!((per_pixel - POINTS_PER_PIXEL).abs() < 0.01, "{per_pixel} points a pixel");
+        // The picture covers the phone, and the view stays inside it.
+        let r = v.rect(fit, area);
+        assert!(r.min.y <= area.min.y && r.max.y >= area.max.y);
+        // A small screen that already fits large keeps the old reach, and a
+        // limit that drops (the screen changed) doesn't snap the view back.
+        assert_eq!(max_zoom(412.0, 800), MAX_ZOOM);
+        assert_eq!(max_zoom(0.0, 800), MAX_ZOOM);
+        let zoom = v.zoom;
+        v.allow_zoom(fit, 800);
+        v.zoom_about(fit, area, area.center(), 1.3);
+        assert_eq!(v.zoom, zoom);
+        v.zoom_about(fit, area, area.center(), 0.5);
+        assert_eq!(v.zoom, zoom * 0.5);
     }
 
     #[test]

@@ -20,6 +20,7 @@ use slipstream_core::{
 use slipstream_platform::{
     OpenOptions,
     clipboard::{Clip, Clipboard},
+    pointer::{PointerFeed, PointerState},
 };
 use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
@@ -190,6 +191,7 @@ pub async fn run_session(inner: Arc<Inner>, conn: Connection, host_id: iroh::End
     // screen-sharing prompt here and works on a phone that isn't sharing.
     // Until then it gets no displays, and input as the permission says.
     let deferred = extras.chat_only;
+    let local_pointer = extras.local_pointer;
     let (backend, screen) = if deferred {
         (None, Screen { input_supported: true, ..Default::default() })
     } else {
@@ -245,6 +247,7 @@ pub async fn run_session(inner: Arc<Inner>, conn: Connection, host_id: iroh::End
         &mut capabilities,
         cmd_rx,
         viewing.clone(),
+        local_pointer,
     )
     .await
     {
@@ -547,10 +550,34 @@ const SILENT_TAIL_FRAMES: u32 = 10;
 
 /// Starts capturing `display`. The outer error means the backend is gone
 /// (fatal); the inner one that this capture failed.
-async fn open_capture(inner: &Inner, display: u32, max_fps: u32) -> Result<Result<slipstream_platform::FrameStream>> {
+/// With `pointer` (the viewer draws the pointer itself), the capture leaves
+/// it out of the picture and reports it there, where the backend can.
+async fn open_capture(
+    inner: &Inner,
+    display: u32,
+    max_fps: u32,
+    pointer: Option<&Arc<PointerFeed>>,
+) -> Result<Result<slipstream_platform::FrameStream>> {
     let mut b = inner.backend.lock().await;
     let b = b.as_mut().context("screen backend gone")?;
-    Ok(b.capture(display, max_fps))
+    Ok(match pointer.filter(|_| b.separate_pointer()) {
+        Some(feed) => b.capture_pointer(display, max_fps, feed.sink(display)),
+        None => b.capture(display, max_fps),
+    })
+}
+
+/// The most often the pointer's position goes to the viewer. It only shows
+/// the viewer a pointer it isn't moving itself, so this needn't keep up
+/// with a fast mouse.
+const POINTER_INTERVAL: Duration = Duration::from_millis(12);
+
+/// The pointer's next change, no sooner than `due`. Cancel-safe: a change
+/// seen while waiting for `due` is still there on the next call.
+async fn pointer_changed(rx: &mut tokio::sync::watch::Receiver<PointerState>, due: tokio::time::Instant) {
+    tokio::time::sleep_until(due).await;
+    if rx.changed().await.is_err() {
+        std::future::pending::<()>().await;
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -565,8 +592,16 @@ async fn session_loop(
     caps: &mut Capabilities,
     mut cmds: mpsc::UnboundedReceiver<HostSessionCmd>,
     viewing: Arc<Viewing>,
+    local_pointer: bool,
 ) -> Result<String> {
     let mut recv = MsgReader::<ViewerMsg>::spawn(recv);
+    // A viewer that draws the pointer itself gets it from here, and the
+    // captures leave it out of the picture (see `open_capture`).
+    let (pointer_feed, mut pointer_rx) = PointerFeed::new();
+    let pointer_feed = local_pointer.then_some(pointer_feed);
+    let pointer = pointer_feed.as_ref();
+    let mut pointer_due = tokio::time::Instant::now();
+    let mut pointer_shapes: std::collections::HashSet<u32> = Default::default();
     // Video writer: owns the uni-stream, fed by the encoder thread.
     let (video_tx, mut video_rx) = mpsc::channel::<VideoFrame>(4);
     let video_conn = conn.clone();
@@ -692,7 +727,7 @@ async fn session_loop(
                 for d in dead {
                     let settings = shown.remove(&d).map(|one| one.pipeline.settings()).unwrap_or_default();
                     info!(display = d, "restarting a screen's stream that stopped");
-                    if let Ok(one) = start_shown(inner, conn, d, settings, &err_tx).await? {
+                    if let Ok(one) = start_shown(inner, conn, d, settings, &err_tx, pointer).await? {
                         shown.insert(d, one);
                     }
                 }
@@ -706,6 +741,21 @@ async fn session_loop(
                     }
                     held = Held::default();
                 }
+            }
+            _ = pointer_changed(&mut pointer_rx, pointer_due), if local_pointer => {
+                pointer_due = tokio::time::Instant::now() + POINTER_INTERVAL;
+                let PointerState { at, shape } = pointer_rx.borrow_and_update().clone();
+                if let Some(shape) = &shape && pointer_shapes.insert(shape.id) {
+                    write_msg(&mut send, &HostMsg::PointerShape {
+                        id: shape.id,
+                        width: shape.width as u16,
+                        height: shape.height as u16,
+                        hot_x: shape.hot_x as u16,
+                        hot_y: shape.hot_y as u16,
+                        rgba: shape.rgba.clone(),
+                    }).await?;
+                }
+                write_msg(&mut send, &HostMsg::Pointer { shape: shape.map(|s| s.id).unwrap_or(0), at }).await?;
             }
             _ = desktop_tick.tick() => {
                 // A chat-only link isn't looking at the screen.
@@ -745,7 +795,7 @@ async fn session_loop(
                         display = info.index;
                         let stream_settings = sanitize_settings(settings);
                         drop(pipeline.take()); // stop the old capture first
-                        match open_capture(inner, display, stream_settings.max_fps).await? {
+                        match open_capture(inner, display, stream_settings.max_fps, pointer).await? {
                             Ok(c) => {
                                 pipeline = Some(Pipeline::start(c, flow.clone(), stream_settings, video_tx.clone(), err_tx.clone()));
                                 write_msg(&mut send, &HostMsg::StreamStarted { display, width: info.width, height: info.height }).await?;
@@ -767,7 +817,7 @@ async fn session_loop(
                         for d in restart {
                             let Some(Shown { pipeline, tx, .. }) = shown.remove(&d) else { continue };
                             drop(pipeline); // stop the old capture first
-                            match open_capture(inner, d, s.max_fps).await? {
+                            match open_capture(inner, d, s.max_fps, pointer).await? {
                                 Ok(c) => {
                                     let flow = link_flow(conn);
                                     let pipeline = Pipeline::start(c, flow.clone(), s, tx.clone(), err_tx.clone());
@@ -783,7 +833,7 @@ async fn session_loop(
                         }
                         // Capture is paced at the frame rate it started with.
                         drop(pipeline.take());
-                        match open_capture(inner, display, s.max_fps).await? {
+                        match open_capture(inner, display, s.max_fps, pointer).await? {
                             Ok(c) => pipeline = Some(Pipeline::start(c, flow.clone(), s, video_tx.clone(), err_tx.clone())),
                             Err(e) => write_msg(&mut send, &HostMsg::Notice(format!("capture failed: {e:#}"))).await?,
                         }
@@ -812,7 +862,7 @@ async fn session_loop(
                                 write_msg(&mut send, &HostMsg::Notice(format!("no display {d}"))).await?;
                                 continue;
                             };
-                            match start_shown(inner, conn, d, s, &err_tx).await? {
+                            match start_shown(inner, conn, d, s, &err_tx, pointer).await? {
                                 Ok(one) => {
                                     shown.insert(d, one);
                                     write_msg(&mut send, &HostMsg::StreamStarted { display: d, width: info.width, height: info.height }).await?;
@@ -1016,8 +1066,9 @@ async fn start_shown(
     d: u32,
     settings: StreamSettings,
     err_tx: &mpsc::UnboundedSender<String>,
+    pointer: Option<&Arc<PointerFeed>>,
 ) -> Result<Result<Shown>> {
-    Ok(match open_capture(inner, d, settings.max_fps).await? {
+    Ok(match open_capture(inner, d, settings.max_fps, pointer).await? {
         Ok(capture) => {
             let flow = link_flow(conn);
             let (tx, rx) = mpsc::channel::<VideoFrame>(4);

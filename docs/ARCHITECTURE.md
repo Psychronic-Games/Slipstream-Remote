@@ -574,6 +574,34 @@ mappings and installed queues do not imply current reachability. Linux uses
 USB sysfs, readable CUPS configuration and network mountinfo; macOS collects
 system_profiler and mount output. Device-URI credentials are omitted.
 
+### The pointer, apart from the picture
+
+A pointer drawn into the video reaches the viewer a round trip late, plus
+encoding, the playout buffer and decoding. So a viewer says in its `Hello`
+extras that it draws the pointer itself (`HelloExtras::local_pointer`), and
+a host whose backend can (`Backend::separate_pointer`: X11, Windows and the
+test pattern) captures with `capture_pointer`: the frames carry no pointer,
+and the capture thread reports its place and shape to the session's
+`PointerFeed` (`slipstream-platform/src/pointer.rs`), a `watch` channel
+shared by all of the session's displays. `session_loop` forwards changes on
+the control stream, at most every 12 ms: `HostMsg::PointerShape` once per
+shape (straight-alpha RGBA, at most 256 px a side, keyed by the system's
+cursor handle or serial so the arrow and the text beam are each read and
+sent once), then `HostMsg::Pointer { shape, at }` with the display and
+pixel position. A pointer move over a still screen then costs no frame.
+
+The viewer (`gui/pointer.rs`) hides its own pointer over the picture while
+in control and draws the host's shape under it, scaled with the picture
+(never below 40% of its real size). The host's reported position is drawn
+as well when it isn't where this side last put it and has had time to get
+there (350 ms plus two round trips after the last move): someone at the
+host moved the mouse. A viewer that isn't in control sees only that one.
+Pointer messages wake the window (`FrameShared::wake`), since no frame
+arrives with them. Hosts that don't send their pointer (Wayland's portal
+embeds it, macOS, Android, the Linux service) and viewers that don't ask
+keep `Capabilities::cursor_in_video` as before. Extras that end early (an
+older peer) read their missing fields as defaults (`decode_with_extras`).
+
 ### Latency control
 
 The viewer acks every decoded frame. The host only encodes a new frame when

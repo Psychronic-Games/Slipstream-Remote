@@ -11,7 +11,7 @@ use anyhow::Result;
 use slipstream_codec::{PixelFormat, RawFrame};
 use slipstream_core::proto::{DisplayInfo, InputEvent};
 
-use crate::{Backend, FrameSlot, FrameStream};
+use crate::{Backend, FrameSlot, FrameStream, pointer::PointerSink};
 
 #[derive(Debug, Default, Clone)]
 pub struct InputLog {
@@ -60,6 +60,32 @@ impl Backend for TestPattern {
     }
 
     fn capture(&mut self, _display: u32, max_fps: u32) -> Result<FrameStream> {
+        self.start(max_fps, None)
+    }
+
+    fn separate_pointer(&self) -> bool {
+        true
+    }
+
+    fn capture_pointer(&mut self, _display: u32, max_fps: u32, pointer: PointerSink) -> Result<FrameStream> {
+        self.start(max_fps, Some(pointer))
+    }
+
+    fn inject(&mut self, _display: u32, event: InputEvent) -> Result<()> {
+        let mut log = self.log.lock().unwrap();
+        if let InputEvent::MouseMove { x, y } = event {
+            log.pointer = (x, y);
+        }
+        log.events.push(event);
+        Ok(())
+    }
+}
+
+impl TestPattern {
+    /// The crosshair is part of the picture either way (something on the
+    /// screen that follows the pointer); with `sink`, the pointer itself is
+    /// reported there as an arrow.
+    fn start(&self, max_fps: u32, sink: Option<PointerSink>) -> Result<FrameStream> {
         let slot = FrameSlot::new();
         let producer = slot.clone();
         let (w, h) = (self.width, self.height);
@@ -79,6 +105,12 @@ impl Backend for TestPattern {
             while !producer.is_closed() {
                 let t = start.elapsed().as_secs_f32();
                 let pointer = log.lock().unwrap().pointer;
+                if let Some(sink) = &sink {
+                    let at = (pointer.0 >= 0.0).then(|| {
+                        ((pointer.0 * (w - 1) as f32).round() as i32, (pointer.1 * (h - 1) as f32).round() as i32)
+                    });
+                    sink.set(at, 1, || Some(crate::pointer::arrow()));
+                }
                 let mut frame = render(w, h, t, pointer);
                 if busy {
                     // How long the page has scrolled so far.
@@ -94,15 +126,6 @@ impl Backend for TestPattern {
             }
         })?;
         Ok(FrameStream::new(slot))
-    }
-
-    fn inject(&mut self, _display: u32, event: InputEvent) -> Result<()> {
-        let mut log = self.log.lock().unwrap();
-        if let InputEvent::MouseMove { x, y } = event {
-            log.pointer = (x, y);
-        }
-        log.events.push(event);
-        Ok(())
     }
 }
 

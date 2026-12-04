@@ -186,6 +186,8 @@ pub struct Link {
     unread: bool,
     captured: bool,
     last_pointer: Option<(u32, f32, f32)>,
+    /// The remote computer's pointer, drawn here (see `pointer`).
+    pointer: super::pointer::HostPointer,
     held_buttons: HashSet<usize>,
     held_keys: HashSet<&'static str>,
     forward_repeats: bool,
@@ -423,6 +425,7 @@ impl Link {
             unread: false,
             captured: false,
             last_pointer: None,
+            pointer: Default::default(),
             held_buttons: HashSet::new(),
             held_keys: HashSet::new(),
             forward_repeats,
@@ -536,6 +539,9 @@ impl Link {
     /// Pointer input on one display.
     fn input_on(&self, display: u32, ev: InputEvent) {
         if self.closed.is_none() && self.info.capabilities.input {
+            if matches!(ev, InputEvent::MouseMove { .. }) {
+                self.pointer.note_move();
+            }
             self.session.input_on(display, ev);
         }
     }
@@ -570,6 +576,10 @@ impl Link {
                     self.show_chat = true;
                 }
                 ViewerEvent::Notice(n) => self.notice = Some((n, Instant::now())),
+                ViewerEvent::PointerShape { id, width, height, hot_x, hot_y, rgba } => {
+                    self.pointer.add_shape(id, width, height, hot_x, hot_y, rgba)
+                }
+                ViewerEvent::Pointer { shape, at } => self.pointer.set(shape, at),
                 ViewerEvent::Disconnected { reason, retryable } => {
                     tracing::info!(peer=%self.peer,retryable,"viewer link ended: {reason}");
                     self.release_keyboard();
@@ -674,6 +684,7 @@ impl Link {
         self.closed = None;
         self.captured = false;
         self.last_pointer = None;
+        self.pointer.reset();
         self.held_keys.clear();
         self.held_buttons.clear();
         self.privacy = false;
@@ -1139,8 +1150,11 @@ impl Link {
             && ctx
                 .pointer_hover_pos()
                 .is_some_and(|p| rect.contains(p) && ctx.layer_id_at(p).is_none_or(|l| l == ui.layer_id()));
-        // Hide our pointer only when the host's video shows its own.
-        if hovered && self.captured && self.info.capabilities.cursor_in_video {
+        // Hide our pointer where the remote one is shown in its place:
+        // drawn here under the mouse (see `pointer`), or, from hosts that
+        // don't send theirs, in the video.
+        let in_video = !self.pointer.fed() && self.info.capabilities.cursor_in_video;
+        if hovered && self.captured && (self.pointer.drawable() || in_video) {
             ctx.set_cursor_icon(egui::CursorIcon::None);
         }
         if hovered && !self.captured && !touch_ui() {
@@ -1169,6 +1183,10 @@ impl Link {
         // Fingers: see touch.rs. While they're down, the pointer events egui
         // makes from the first one are ignored.
         let fit = sc.video_fit.unwrap_or(rect);
+        // Far enough in to tap things, however small the screen is drawn.
+        if let Some(screen) = self.info.displays.iter().find(|d| d.index == display) {
+            sc.view.allow_zoom(fit, screen.width);
+        }
         let gesture = ctx.input(|i| i.multi_touch()).map(|m| touch::Gesture::from_egui(&m));
         let view_before = sc.view;
         let mode = if self.trackpad { touch::Mode::Trackpad } else { touch::Mode::Direct };
@@ -1203,7 +1221,8 @@ impl Link {
                 }
             }
         }
-        self.draw_touch_feedback(ui, sc, area, rect);
+        let drawn = self.draw_pointer(ui, sc, area, rect, hovered && !touching);
+        self.draw_touch_feedback(ui, sc, area, rect, !drawn);
 
         for ev in events {
             match ev {
@@ -1263,11 +1282,50 @@ impl Link {
         }
     }
 
+    /// The remote computer's pointer, for hosts that send it apart from
+    /// the picture: under this computer's mouse (or the trackpad's pointer)
+    /// while in control, so it moves the moment the hand does, and where
+    /// the host has it when that's somewhere else. True if it was drawn
+    /// where this side points.
+    fn draw_pointer(&mut self, ui: &mut Ui, sc: &Screen, area: Rect, rect: Rect, mouse_here: bool) -> bool {
+        if !self.pointer.drawable() {
+            return false;
+        }
+        let Some(screen) = self.info.displays.iter().find(|d| d.index == sc.display) else { return false };
+        let (w, h) = (screen.width.max(1) as f32, screen.height.max(1) as f32);
+        let ctx = ui.ctx().clone();
+        let painter = ui.painter().with_clip_rect(area);
+        let scale = super::pointer::scale(rect, screen.width, ctx.pixels_per_point());
+        let local = if self.trackpad && sc.touch.used() {
+            Some(sc.touch.pointer_pos(rect))
+        } else if mouse_here && self.captured {
+            ctx.pointer_hover_pos()
+        } else {
+            None
+        };
+        if let Some(at) = local {
+            self.pointer.draw(&ctx, &painter, at, scale, 1.0);
+        }
+        if let Some((x, y)) = self.pointer.on(sc.display) {
+            let host = rect.min + vec2(x as f32 / w, y as f32 / h) * rect.size();
+            let sent = self
+                .last_pointer
+                .filter(|&(d, ..)| d == sc.display)
+                .map(|(_, x, y)| rect.min + vec2(x, y) * rect.size());
+            let round_trip = std::time::Duration::from_secs_f32(self.stats.rtt_ms.clamp(0.0, 2000.0) / 1000.0);
+            if self.pointer.shows_host(local.is_some(), host, sent, scale, round_trip) {
+                // Beside our own it's the other person's: a little fainter.
+                self.pointer.draw(&ctx, &painter, host, scale, if local.is_some() { 0.7 } else { 1.0 });
+            }
+        }
+        local.is_some()
+    }
+
     /// Touch feedback on the picture: the trackpad pointer, a ring filling
     /// up towards a long press, and Fit when zoomed in.
-    fn draw_touch_feedback(&mut self, ui: &mut Ui, sc: &mut Screen, area: Rect, rect: Rect) {
+    fn draw_touch_feedback(&mut self, ui: &mut Ui, sc: &mut Screen, area: Rect, rect: Rect, arrow: bool) {
         let p = ui.painter().with_clip_rect(area);
-        if self.trackpad && sc.touch.used() {
+        if arrow && self.trackpad && sc.touch.used() {
             let at = sc.touch.pointer_pos(rect);
             // An arrow, outlined so it shows on light and dark screens.
             let pts = [

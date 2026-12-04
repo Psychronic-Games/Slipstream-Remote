@@ -93,6 +93,25 @@ pub enum ViewerEvent {
     Chat(String),
     Notice(String),
     Stats(ViewerStats),
+    /// A picture of the host's pointer (straight-alpha RGBA), ahead of the
+    /// first [`ViewerEvent::Pointer`] that names it. Hosts that send these
+    /// leave the pointer out of the video: the viewer draws it, under its
+    /// own mouse while it's in control.
+    PointerShape {
+        id: u32,
+        width: u32,
+        height: u32,
+        hot_x: u32,
+        hot_y: u32,
+        rgba: Vec<u8>,
+    },
+    /// Where the host's pointer is (display, then its place in that
+    /// display's pixels; `None`: on no display being streamed) and which
+    /// shape it has.
+    Pointer {
+        shape: u32,
+        at: Option<(u32, i32, i32)>,
+    },
     Disconnected {
         reason: String,
         retryable: bool,
@@ -188,6 +207,14 @@ impl FrameShared {
 
     pub fn set_repaint(&self, f: impl Fn() + Send + Sync + 'static) {
         *self.repaint.lock().unwrap() = Some(Arc::new(f));
+    }
+
+    /// Asks for a redraw without a new frame (the host's pointer moved).
+    fn wake(&self) {
+        let repaint = self.repaint.lock().unwrap().clone();
+        if let Some(f) = repaint {
+            f();
+        }
     }
 
     fn publish(&self, frame: YuvFrame) {
@@ -443,9 +470,10 @@ pub(crate) async fn connect(
     let (mut send, mut recv) = conn.open_bi().await?;
     send.set_priority(slipstream_core::proto::PRIORITY_CONTROL).ok();
     // A chat-only link asks the host not to open its screen yet (older hosts
-    // ignore the extras and open it as before).
+    // ignore the extras and open it as before). Every link asks for the
+    // host's pointer apart from the picture (see `ViewerEvent::Pointer`).
     let hello = ViewerMsg::Hello { version: PROTOCOL_VERSION, viewer_name };
-    write_msg(&mut send, &(hello, HelloExtras { chat_only: mode == LinkMode::ChatOnly })).await?;
+    write_msg(&mut send, &(hello, HelloExtras { chat_only: mode == LinkMode::ChatOnly, local_pointer: true })).await?;
 
     on_progress("Authenticating…".into());
     let pakes = match expect_msg_max::<HostMsg>(&mut recv, PRE_AUTH_MESSAGE).await? {
@@ -857,6 +885,8 @@ async fn session(
         counters.live.clone(),
         counters.pacing.clone(),
     );
+    // The pointer moving on a still screen is something to draw too.
+    let (pointer_frames, pointer_screens) = (video.frames.clone(), video.screens.clone());
     let video_task = if multi {
         tokio::spawn(receive_screens(conn.clone(), video.screens, dec_tx, counters))
     } else {
@@ -940,6 +970,32 @@ async fn session(
                     }
                     HostMsg::Chat(t) => { let _ = events.send(ViewerEvent::Chat(t)); }
                     HostMsg::Notice(n) => { let _ = events.send(ViewerEvent::Notice(n)); }
+                    HostMsg::PointerShape { id, width, height, hot_x, hot_y, rgba } => {
+                        let max = slipstream_core::proto::POINTER_MAX_EDGE;
+                        // Only a picture that is what it says it is.
+                        if width > 0 && height > 0 && width <= max && height <= max
+                            && rgba.len() == width as usize * height as usize * 4
+                        {
+                            let _ = events.send(ViewerEvent::PointerShape {
+                                id,
+                                width: width.into(),
+                                height: height.into(),
+                                hot_x: hot_x.min(width - 1).into(),
+                                hot_y: hot_y.min(height - 1).into(),
+                                rgba,
+                            });
+                        }
+                    }
+                    HostMsg::Pointer { shape, at } => {
+                        let _ = events.send(ViewerEvent::Pointer { shape, at });
+                        // Whichever screen had it has something to redraw.
+                        if multi {
+                            let screens: Vec<_> = pointer_screens.lock().unwrap().values().cloned().collect();
+                            screens.iter().for_each(|f| f.wake());
+                        } else {
+                            pointer_frames.wake();
+                        }
+                    }
                     HostMsg::Bye { reason } => return Ok(if reason==slipstream_core::proto::HOST_RESTARTING {SessionEnd::interrupted(reason)}else{SessionEnd::deliberate(reason)}),
                     other => debug!("ignoring {other:?}"),
                 }

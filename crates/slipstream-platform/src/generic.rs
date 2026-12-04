@@ -18,7 +18,7 @@ use xcap::Monitor;
 use crate::FrameSlot;
 #[cfg(target_os = "windows")]
 use crate::win_cursor::{current as pointer_now, draw as draw_pointer};
-use crate::{Backend, FrameStream, HeldInputs, keymap};
+use crate::{Backend, FrameStream, HeldInputs, keymap, pointer::PointerSink};
 
 // macOS capture already shows the pointer.
 #[cfg(target_os = "macos")]
@@ -126,18 +126,51 @@ impl Backend for GenericBackend {
         Ok(())
     }
 
-    #[cfg(target_os = "linux")]
     fn capture(&mut self, display: u32, max_fps: u32) -> Result<FrameStream> {
+        self.start(display, max_fps, None)
+    }
+
+    fn separate_pointer(&self) -> bool {
+        // Where we draw the pointer ourselves, we can leave it out.
+        cfg!(any(target_os = "linux", target_os = "windows"))
+    }
+
+    fn capture_pointer(&mut self, display: u32, max_fps: u32, pointer: PointerSink) -> Result<FrameStream> {
+        self.start(display, max_fps, Some(pointer))
+    }
+
+    fn inject(&mut self, display: u32, event: InputEvent) -> Result<()> {
+        // A screen changed size or place while captured: map with the new one.
+        #[cfg(target_os = "linux")]
+        {
+            let epoch = crate::x11::geometry_epoch();
+            if epoch != self.geometry_epoch {
+                self.geometry_epoch = epoch;
+                if let Ok(fresh) = list_displays() {
+                    self.displays = fresh;
+                }
+            }
+        }
+        let d = self.displays.get(display as usize).cloned().with_context(|| format!("display {display} not found"))?;
+        self.input.send(InputCmd::Event(d, event)).map_err(|_| anyhow!("input worker stopped"))
+    }
+}
+
+impl GenericBackend {
+    /// Starts capturing `display`. With `sink`, the pointer stays out of
+    /// the frames and is reported there (X11 and Windows).
+    #[cfg(target_os = "linux")]
+    fn start(&mut self, display: u32, max_fps: u32, sink: Option<PointerSink>) -> Result<FrameStream> {
         // Input is mapped with this list too: keep it current.
         if let Ok(fresh) = list_displays() {
             self.displays = fresh;
         }
         let d = self.displays.get(display as usize).cloned().with_context(|| format!("display {display} not found"))?;
-        crate::x11::capture(d, max_fps)
+        crate::x11::capture(d, max_fps, sink)
     }
 
     #[cfg(not(target_os = "linux"))]
-    fn capture(&mut self, display: u32, max_fps: u32) -> Result<FrameStream> {
+    fn start(&mut self, display: u32, max_fps: u32, sink: Option<PointerSink>) -> Result<FrameStream> {
         // Input is mapped with this list too: keep it current.
         if let Ok(fresh) = list_displays() {
             self.displays = fresh;
@@ -155,7 +188,10 @@ impl Backend for GenericBackend {
         // aren't Send: create them on the capture thread.
         thread::Builder::new().name("capture".into()).spawn(move || {
             #[cfg(target_os = "windows")]
-            windows_capture(&producer, min_interval, origin, size);
+            windows_capture(&producer, min_interval, origin, size, sink.as_ref());
+            // macOS capture shows the pointer itself.
+            #[cfg(target_os = "macos")]
+            drop(sink);
             #[cfg(target_os = "macos")]
             let Some(monitor) = Monitor::all().ok().and_then(|m| m.into_iter().nth(index)) else {
                 producer.fail("display disappeared");
@@ -182,22 +218,6 @@ impl Backend for GenericBackend {
             }
         })?;
         Ok(FrameStream::new(slot))
-    }
-
-    fn inject(&mut self, display: u32, event: InputEvent) -> Result<()> {
-        // A screen changed size or place while captured: map with the new one.
-        #[cfg(target_os = "linux")]
-        {
-            let epoch = crate::x11::geometry_epoch();
-            if epoch != self.geometry_epoch {
-                self.geometry_epoch = epoch;
-                if let Ok(fresh) = list_displays() {
-                    self.displays = fresh;
-                }
-            }
-        }
-        let d = self.displays.get(display as usize).cloned().with_context(|| format!("display {display} not found"))?;
-        self.input.send(InputCmd::Event(d, event)).map_err(|_| anyhow!("input worker stopped"))
     }
 }
 
@@ -266,7 +286,13 @@ fn record(
 /// service follows and duplication can't), and while duplication is
 /// unavailable. A desktop switch ends duplication, and the loop picks again.
 #[cfg(target_os = "windows")]
-fn windows_capture(producer: &FrameSlot, min_interval: Duration, origin: (i32, i32), size: (u32, u32)) {
+fn windows_capture(
+    producer: &FrameSlot,
+    min_interval: Duration,
+    origin: (i32, i32),
+    size: (u32, u32),
+    sink: Option<&PointerSink>,
+) {
     let normal_desktop = || !crate::windesk::following() || crate::windesk::on_default_desktop();
     let (mut failures, mut try_dxgi_at) = (0u32, Instant::now());
     while !producer.is_closed() {
@@ -279,9 +305,9 @@ fn windows_capture(producer: &FrameSlot, min_interval: Duration, origin: (i32, i
                     // After a desktop switch the viewer still shows the old
                     // desktop until something changes: send it as it is.
                     if crate::windesk::following() {
-                        gdi_once(producer, origin, size);
+                        gdi_once(producer, origin, size, sink);
                     }
-                    if !dxgi_frames(producer, &mut dup, min_interval, origin) {
+                    if !dxgi_frames(producer, &mut dup, min_interval, origin, size, sink) {
                         return;
                     }
                     tracing::info!("screen capture: duplication ended (desktop switch or display change)");
@@ -295,22 +321,46 @@ fn windows_capture(producer: &FrameSlot, min_interval: Duration, origin: (i32, i
                 }
             }
         }
-        if !gdi_until(producer, min_interval, origin, size, || Instant::now() >= try_dxgi_at && normal_desktop()) {
+        if !gdi_until(producer, min_interval, origin, size, sink, || Instant::now() >= try_dxgi_at && normal_desktop())
+        {
             return;
         }
     }
 }
 
+/// The pointer for a frame: with a `sink` it's reported there and stays out
+/// of the picture (`None`); otherwise it's the one to draw.
+#[cfg(target_os = "windows")]
+fn pointer_for_frame(
+    sink: Option<&PointerSink>,
+    origin: (i32, i32),
+    size: (u32, u32),
+) -> Option<crate::win_cursor::Pointer> {
+    let pointer = pointer_now();
+    let Some(sink) = sink else { return pointer };
+    match pointer {
+        Some(p) => {
+            let at = p.on_screen(origin, size);
+            sink.set(at, p.key(), || crate::win_cursor::shape(p));
+        }
+        None => sink.gone(),
+    }
+    None
+}
+
 /// Streams duplicated frames. Duplication delivers a picture only when it
 /// changes, without the pointer: the latest clean picture is kept, and
-/// pointer moves on a still screen go out too. True once duplication ended,
-/// false when the session closed the stream.
+/// pointer moves on a still screen go out too (or, with a `sink`, are
+/// reported there without a frame). True once duplication ended, false
+/// when the session closed the stream.
 #[cfg(target_os = "windows")]
 fn dxgi_frames(
     producer: &FrameSlot,
     dup: &mut crate::win_dxgi::Duplication,
     min_interval: Duration,
     origin: (i32, i32),
+    screen: (u32, u32),
+    sink: Option<&PointerSink>,
 ) -> bool {
     let poll = (min_interval / 4).max(Duration::from_millis(4));
     let mut cadence = crate::pace::Cadence::new(min_interval);
@@ -330,8 +380,8 @@ fn dxgi_frames(
             Ok(None) => {}
             Err(_) => return true,
         }
+        let pointer = pointer_for_frame(sink, origin, screen);
         let Some((w, h)) = size else { continue };
-        let pointer = pointer_now();
         waiting = dirty || pointer != shown;
         if !waiting || !cadence.wait().is_zero() {
             continue;
@@ -358,11 +408,11 @@ fn dxgi_frames(
 
 /// One GDI frame of the screen as it is now.
 #[cfg(target_os = "windows")]
-fn gdi_once(producer: &FrameSlot, origin: (i32, i32), (w, h): (u32, u32)) {
+fn gdi_once(producer: &FrameSlot, origin: (i32, i32), (w, h): (u32, u32), sink: Option<&PointerSink>) {
     let Some(mut gdi) = crate::win_gdi::GdiCapture::new(origin.0, origin.1, w, h) else { return };
     let mut data = producer.buffer(w as usize * h as usize * 4);
     if gdi.grab(&mut data) {
-        if let Some(p) = pointer_now() {
+        if let Some(p) = pointer_for_frame(sink, origin, (w, h)) {
             draw_pointer(&mut data, w, h, w * 4, origin, p, true);
         }
         producer.put(RawFrame { width: w, height: h, stride: w * 4, format: PixelFormat::Bgra, data });
@@ -377,6 +427,7 @@ fn gdi_until(
     min_interval: Duration,
     origin: (i32, i32),
     size: (u32, u32),
+    sink: Option<&PointerSink>,
     switch: impl Fn() -> bool,
 ) -> bool {
     let mut gdi: Option<crate::win_gdi::GdiCapture> = None;
@@ -406,7 +457,7 @@ fn gdi_until(
         let mut data = producer.buffer(w as usize * h as usize * 4);
         if gdi.as_mut().is_some_and(|g| g.grab(&mut data)) {
             failures = 0;
-            if let Some(p) = pointer_now() {
+            if let Some(p) = pointer_for_frame(sink, origin, size) {
                 draw_pointer(&mut data, w, h, w * 4, origin, p, true);
             }
             if data != previous {

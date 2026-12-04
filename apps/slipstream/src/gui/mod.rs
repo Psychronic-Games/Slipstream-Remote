@@ -20,6 +20,7 @@ mod macos_links;
 mod manage;
 mod meetings;
 mod network;
+mod pointer;
 mod remote;
 mod saved;
 #[cfg(windows)]
