@@ -773,8 +773,21 @@ async fn run_directory(
     };
     if new_relays {
         inner.save_settings();
-        net::add_relays(&inner.endpoint, &relays).await;
     }
+    net::add_relays(&inner.endpoint, &relays).await;
+    // For the log: whether links to other networks can go direct from here.
+    let endpoint = inner.endpoint.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        if net::public_address_known(&endpoint) {
+            tracing::info!("this device's public address is known: links to other networks can go direct");
+        } else {
+            tracing::warn!(
+                "this device's public address isn't known (no answer from the station's address discovery): \
+                 links to other networks will use the relay"
+            );
+        }
+    });
     if drop_public {
         net::remove_public_relays(&inner.endpoint).await;
     }

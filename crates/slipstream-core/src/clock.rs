@@ -115,6 +115,9 @@ pub fn is_time_error(msg: &str) -> bool {
 #[derive(Debug)]
 pub struct ClockedVerifier {
     inner: Arc<WebPkiServerVerifier>,
+    /// Also accept the certificate a station announced for its
+    /// address-discovery service (relay connections only).
+    discovery_pins: bool,
 }
 
 impl ServerCertVerifier for ClockedVerifier {
@@ -126,6 +129,18 @@ impl ServerCertVerifier for ClockedVerifier {
         ocsp_response: &[u8],
         _now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
+        if self.discovery_pins {
+            let host = match server_name {
+                ServerName::DnsName(name) => name.as_ref().to_string(),
+                ServerName::IpAddress(ip) => std::net::IpAddr::from(*ip).to_string(),
+                _ => String::new(),
+            };
+            // The handshake's signature is still checked against this
+            // certificate's key (`verify_tls13_signature`).
+            if crate::discovery::is_pinned(&host, end_entity.as_ref()) {
+                return Ok(ServerCertVerified::assertion());
+            }
+        }
         let when = match server_name {
             ServerName::DnsName(name) => now_for(name.as_ref()),
             _ => now(),
@@ -157,11 +172,24 @@ impl ServerCertVerifier for ClockedVerifier {
     }
 }
 
-/// Builds the verifier (used for the directory and, via iroh, the relays).
+/// Builds the verifier for the directory (HTTPS to stations).
 pub fn verifier(provider: Arc<CryptoProvider>) -> Result<Arc<dyn ServerCertVerifier>> {
+    build_verifier(provider, false)
+}
+
+/// Builds the verifier iroh uses for relays and their address-discovery
+/// service. Besides CA-signed certificates it accepts the one certificate a
+/// station's directory announced for its own host (see `discovery`). The
+/// directory never trusts that certificate: what it protects on a relay
+/// connection is ciphertext between two devices and the relay's access key.
+pub fn relay_verifier(provider: Arc<CryptoProvider>) -> Result<Arc<dyn ServerCertVerifier>> {
+    build_verifier(provider, true)
+}
+
+fn build_verifier(provider: Arc<CryptoProvider>, discovery_pins: bool) -> Result<Arc<dyn ServerCertVerifier>> {
     let roots = Arc::new(rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() });
     let inner = WebPkiServerVerifier::builder_with_provider(roots, provider).build()?;
-    Ok(Arc::new(ClockedVerifier { inner }))
+    Ok(Arc::new(ClockedVerifier { inner, discovery_pins }))
 }
 
 /// Accepts any certificate. Used *only* to read a server's `Date` header.

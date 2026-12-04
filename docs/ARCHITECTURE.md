@@ -49,6 +49,23 @@ Slipstream is a free, MIT-licensed remote desktop app: TeamViewer-style
   `http://` drops the `Upgrade` header. The optional backup is Slipstream's
   own public relay, allowed only when both client and station permit it.
   No n0-operated default relay map is used.
+* **Address discovery:** hole punching needs each device to know the
+  address and port its router gives it on the internet. iroh learns that
+  only from QUIC address discovery, a small QUIC service beside the relay
+  (UDP 7842) that reports where a packet came from. Until 0.40 no station
+  ran one, so links were direct only on one network (local addresses), with
+  public IPv6 or with a router port mapping. `slipstream-server` now runs
+  it (`discovery.rs`): the relay sits behind the web server without the
+  site's certificate, so the service has a self-made one, kept in the
+  relay's data folder. The directory's `hello` announces its port and
+  SHA-256 (`discovery`; the PHP reads the relay's `discovery.json`), the
+  app records them for that directory's own host
+  (`slipstream_core::discovery`), and iroh's verifier
+  (`clock::relay_verifier`) accepts exactly that certificate for that
+  host. The directory's own HTTPS never does. `net::add_relays` runs after
+  every `hello`, which sets the relay up with the announced port and makes
+  iroh probe again. `scripts/test-nat-direct.py` checks the result between
+  two emulated routers (network namespaces, nftables masquerade).
 * **Wrong clocks:** a computer whose clock is off by weeks would reject every
   TLS certificate as "expired" or "not yet valid". All TLS verification
   (directory and relays) goes through `clock::ClockedVerifier`. It checks

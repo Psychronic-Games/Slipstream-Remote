@@ -47,6 +47,10 @@ function slip_config(): array
         'inventory_per_minute' => 6,
         'relay_bytes_per_second' => 0,
         'relay_max_connections' => 0,
+        // UDP port of the relay's address-discovery service, which lets
+        // devices behind routers connect directly. Open it in the firewall.
+        // 0 turns the service off (every link between networks is relayed).
+        'discovery_port' => 7842,
     ];
     $file = SLIP_ROOT . '/config.php';
     $user = is_file($file) ? (include $file) : [];
@@ -1423,6 +1427,13 @@ function slip_relay_ensure(bool $force = false, string $reason = 'automatic_reco
         $cfg = slip_config();
         $env['SLIPSTREAM_RELAY_BYTES_PER_SECOND'] = (string)max(0, (int)$cfg['relay_bytes_per_second']);
         $env['SLIPSTREAM_RELAY_MAX_CONNECTIONS'] = (string)max(0, (int)$cfg['relay_max_connections']);
+        // Relays before 0.40 ignore these.
+        $discovery = max(0, min(65535, (int)($cfg['discovery_port'] ?? 7842)));
+        if ($discovery > 0) {
+            $env['SLIPSTREAM_DISCOVERY_PORT'] = (string)$discovery;
+        } else {
+            $env['SLIPSTREAM_NO_DISCOVERY'] = '1';
+        }
         $spec = [0 => ['file', '/dev/null', 'r'], 1 => ['file', "$data/relay.log", 'a'], 2 => ['file', "$data/relay.log", 'a']];
         $proc = @proc_open($args, $spec, $pipes, $data, $env);
         if (!is_resource($proc)) {
@@ -1641,6 +1652,23 @@ function slip_relay_check_now_and_then(): void
         fastcgi_finish_request();
     }
     slip_relay_ensure();
+}
+
+/**
+ * The relay's address-discovery service (UDP), as the relay recorded it
+ * when it started: ['port' => int, 'sha256' => hex], or null if it isn't
+ * running (an older relay, the port couldn't be taken, or it's turned off).
+ * Apps accept the service's certificate only by this SHA-256.
+ */
+function slip_discovery(): ?array
+{
+    $raw = @file_get_contents(slip_data_dir() . '/relay/discovery.json');
+    $d = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($d)) return null;
+    $port = (int)($d['port'] ?? 0);
+    $sha = (string)($d['sha256'] ?? '');
+    if ($port < 1 || $port > 65535 || !preg_match('/^[0-9a-f]{64}$/', $sha)) return null;
+    return ['port' => $port, 'sha256' => $sha];
 }
 
 /** Relays to advertise: ours (with the access key) if it's running. */

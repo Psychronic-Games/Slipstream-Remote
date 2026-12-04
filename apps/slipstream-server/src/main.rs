@@ -4,12 +4,15 @@
 //! * `POST /api/` — directory (same protocol as the PHP drop-in server)
 //! * `/relay`, `/ping`, `/generate_204` — iroh relay for when two devices
 //!   can't connect directly
+//! * UDP 7842 — address discovery, so devices behind routers can connect
+//!   directly (the one port that isn't HTTP: open it in the firewall)
 //! * `GET /` — status page
 //!
 //! Run it directly, or behind Apache/Nginx/Caddy for HTTPS.
 
 mod api;
 mod db;
+mod discovery;
 mod relay;
 mod relay_log;
 
@@ -88,6 +91,16 @@ struct Cli {
     /// Maximum simultaneous relay connections (0: unlimited).
     #[arg(long, env = "SLIPSTREAM_RELAY_MAX_CONNECTIONS", default_value_t = 0)]
     relay_max_connections: usize,
+
+    /// UDP port of the address-discovery service, which lets devices behind
+    /// routers connect directly, not through the relay. Open it in the
+    /// firewall. If it's taken, the next few ports are tried.
+    #[arg(long, env = "SLIPSTREAM_DISCOVERY_PORT", default_value_t = discovery::DEFAULT_PORT)]
+    discovery_port: u16,
+
+    /// Don't run the address-discovery service.
+    #[arg(long, env = "SLIPSTREAM_NO_DISCOVERY")]
+    no_discovery: bool,
 }
 
 pub struct App {
@@ -95,6 +108,8 @@ pub struct App {
     relay_log: Arc<relay_log::RelayLog>,
     relay_enabled: bool,
     relay_addr: Option<SocketAddr>,
+    /// The address-discovery service, as `hello` announces it.
+    discovery: Option<slipstream_core::discovery::Discovery>,
     public_url: Option<String>,
     extra_relays: Vec<String>,
     motd: Option<String>,
@@ -169,6 +184,10 @@ async fn run() -> Result<()> {
         println!("  │ Listening on {}", cli.listen);
         println!("  │ Directory: {}", if cli.relay_only { "off" } else { "on" });
         println!("  │ Relay:     {}", if app.relay_enabled { "on" } else { "off (public relays)" });
+        match &app.discovery {
+            Some(d) => println!("  │ Direct:    address discovery on UDP port {} (open it in the firewall)", d.port),
+            None => println!("  │ Direct:    address discovery off (links between networks use the relay)"),
+        }
         println!("  │ Access:    {}", if app.access_key.is_some() { "private (access key required)" } else { "open" });
         println!("  │");
         println!("  │ In each app: CONFIG → Server address → {shown}");
@@ -218,25 +237,51 @@ async fn build(cli: &Cli, relay_log: Arc<relay_log::RelayLog>) -> Result<Arc<App
         cli.station_data_dir.clone(),
         cli.access_key.as_ref().is_some_and(|k| !k.is_empty()),
     );
+    let mut discovery = None;
     let relay_addr = if cli.no_relay {
         None
     } else {
+        // Without the service the relay still works: every link between
+        // two networks then goes through it.
+        let service = if cli.no_discovery {
+            None
+        } else {
+            discovery::prepare(&cli.data_dir, cli.discovery_port)
+                .inspect_err(|error| tracing::warn!(event="discovery_unavailable", error=%format!("{error:#}"), "Address discovery is off: devices on different networks will use the relay"))
+                .ok()
+        };
+        let (quic, sha256) = service.unzip();
         let (server, addr) = relay::spawn(
             cli.access_key.clone().filter(|k| !k.is_empty()),
             cli.relay_bytes_per_second,
             cli.relay_max_connections,
             relay_log.clone(),
+            quic,
         )
         .await?;
+        if let (Some(bound), Some(sha256)) = (server.quic_addr(), sha256) {
+            if bound.port() != cli.discovery_port && cli.discovery_port != 0 {
+                tracing::warn!(
+                    event = "discovery_port_moved",
+                    asked = cli.discovery_port,
+                    port = bound.port(),
+                    "The address-discovery port was taken: open this one in the firewall"
+                );
+            }
+            info!(event="discovery_started", listen=%bound, "Address discovery listening (UDP)");
+            discovery = Some(slipstream_core::discovery::Discovery { port: bound.port(), sha256 });
+        }
         // Keep the relay alive for the life of the process.
         Box::leak(Box::new(server));
         Some(addr)
     };
+    discovery::announce(&cli.data_dir, discovery.as_ref());
     Ok(Arc::new(App {
         db,
         relay_log,
         relay_enabled: relay_addr.is_some(),
         relay_addr,
+        discovery,
         public_url: cli.public_url.clone().map(|u| if u.ends_with('/') { u } else { format!("{u}/") }),
         extra_relays: cli.advertise_relay.clone(),
         motd: cli.motd.clone(),
@@ -307,7 +352,8 @@ mod tests {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("slipstream-server-test-{}-{n}", std::process::id()));
-        let cli = Cli::parse_from(["slipstream-server", "--data-dir", dir.to_str().unwrap()]);
+        // Any free UDP port for address discovery, not the well-known one.
+        let cli = Cli::parse_from(["slipstream-server", "--data-dir", dir.to_str().unwrap(), "--discovery-port", "0"]);
         let app = build(&cli, Arc::new(relay_log::RelayLog::default())).await.unwrap();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/", listener.local_addr().unwrap());
@@ -377,6 +423,41 @@ mod tests {
         let second = iroh::SecretKey::generate();
         let id = dc.register(&second, second.public().into(), DeviceInfo::default()).await.unwrap();
         assert!(matches!(dc.lookup(id).await.unwrap(), Lookup::Online { .. }));
+    }
+
+    /// An app that has said hello learns the address its packets come from
+    /// (here 127.0.0.1) from the discovery service, through the certificate
+    /// the directory announced; one that hasn't doesn't trust the service.
+    #[tokio::test]
+    async fn address_discovery_tells_a_device_its_address() {
+        let (url, app) = start().await;
+        let announced = app.discovery.clone().expect("discovery runs beside the relay");
+        let relay_url: iroh::RelayUrl = url.parse().unwrap();
+        let settings =
+            slipstream_core::config::ServerSettings { relays: vec![relay_url.clone()], ..Default::default() };
+        let sees_loopback = |endpoint: Endpoint| async move {
+            tokio::time::timeout(Duration::from_secs(4), async {
+                loop {
+                    if endpoint.addr().ip_addrs().any(|a| a.ip().is_loopback()) {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            })
+            .await
+            .is_ok()
+        };
+        let stranger = slipstream_core::net::bind_client(iroh::SecretKey::generate(), &settings, false).await.unwrap();
+        assert!(!sees_loopback(stranger.clone()).await, "an unannounced certificate isn't trusted");
+        let mut dc = DirectoryClient::new(&url, None).unwrap();
+        let hello = dc.hello().await.unwrap();
+        assert_eq!(hello.discovery, Some(announced));
+        slipstream_core::net::add_relays(&stranger, &hello.relays).await;
+        assert!(sees_loopback(stranger.clone()).await, "after hello the device learns its address");
+        stranger.close().await;
+        let fresh = slipstream_core::net::bind_client(iroh::SecretKey::generate(), &settings, false).await.unwrap();
+        assert!(sees_loopback(fresh.clone()).await, "a new endpoint uses the announced port from the start");
+        fresh.close().await;
     }
 
     /// Two endpoints that can only talk through our proxied relay.

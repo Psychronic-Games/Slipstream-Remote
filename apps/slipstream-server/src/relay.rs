@@ -78,8 +78,10 @@ pub async fn spawn(
     bytes_per_second: u32,
     max_connections: usize,
     log: Arc<RelayLog>,
+    discovery: Option<relay::QuicConfig>,
 ) -> Result<(relay::Server, SocketAddr)> {
     let mut cfg = relay::ServerConfig::default();
+    cfg.quic = discovery;
     let mut relay_cfg = relay::RelayConfig::new(SocketAddr::from(([127, 0, 0, 1], 0)));
     relay_cfg.access = Arc::new(KeyAccess { key: access_key, maximum: max_connections, log });
     relay_cfg.limits.client_rx = NonZeroU32::new(bytes_per_second).map(relay::ClientRateLimit::new);

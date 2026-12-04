@@ -41,6 +41,13 @@ return [
     // 'relay_bytes_per_second' => 5242880,  // 5 MiB/s per connection
     // 'relay_max_connections' => 256,
 
+    // UDP port of the relay's address-discovery service. With it, devices
+    // behind routers connect directly to each other instead of through the
+    // relay. The port must be open in the server's firewall. If it's taken
+    // (another station on this machine) the relay uses the next free one
+    // and the admin page says which. 0 turns the service off.
+    // 'discovery_port' => 7842,
+
     // Station updates come from the project's GitHub releases, verified with
     // the release keys in lib/release-keys.txt. Point them at a fork or a
     // mirror of the releases API, or trust an extra key (hex, comma separated).

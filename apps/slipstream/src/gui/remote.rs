@@ -2288,6 +2288,14 @@ impl Link {
             if s.relayed { "through a relay" } else { "direct connection" },
             s.decode_ms
         );
+        if s.relayed {
+            details.push_str(if s.public_address {
+                "\nNo direct path has opened: a router or firewall at one end doesn't let it through."
+            } else {
+                "\nThis computer hasn't learned its address on the internet (the station's address discovery \
+                 didn't answer), so a direct path can't be tried from here."
+            });
+        }
         if s.width > 0 && s.height > 0 {
             details.push_str(&format!(
                 "\nEncoded picture: {}×{} · {}",

@@ -131,6 +131,10 @@ pub struct Hello {
     /// Accepts a full, periodically refreshed System information snapshot.
     #[serde(default)]
     pub inventory_report: bool,
+    /// The station's address-discovery service, which lets devices behind
+    /// routers connect directly (stations from 0.40).
+    #[serde(default)]
+    pub discovery: Option<crate::discovery::Discovery>,
 }
 
 fn yes() -> bool {
@@ -303,6 +307,11 @@ impl DirectoryClient {
         }
         self.clock_offset = h.time - now();
         crate::clock::learn_server_time(self.base.host_str(), h.time);
+        // Only for the host that said so itself: a station can't make us
+        // accept a certificate for another one.
+        if let (Some(host), Some(port)) = (self.base.host_str(), self.base.port_or_known_default()) {
+            crate::discovery::learn(host, port, h.discovery.as_ref());
+        }
         Ok(h)
     }
 

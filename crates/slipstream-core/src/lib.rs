@@ -5,6 +5,7 @@ pub mod auth;
 pub mod clock;
 pub mod config;
 pub mod directory;
+pub mod discovery;
 pub mod framing;
 mod hardware_id;
 pub mod meeting;

@@ -221,6 +221,33 @@ admin page. `relay.log` in the data folder moves to `relay.log.1` once it
 reaches 32 MiB (the previous `relay.log.1` is replaced), so it can't fill
 the disk; the admin page shows and exports the current file.
 
+### Direct connections (UDP 7842)
+
+Beside the relay, the same program runs an **address-discovery service** on
+UDP port **7842**. Apps ask it which address and port their router gives
+them on the internet; two computers behind routers need that to connect to
+each other directly, and without it every link between two networks goes
+through the relay. It carries no session traffic.
+
+- **Open UDP 7842 in the server's firewall** (and in the hosting provider's
+  network firewall or security group, if there is one). The station can't
+  test this from the inside: check a link between two networks, whose stats
+  should change from RELAY to DIRECT a few seconds after it starts. On
+  RELAY, the stats tooltip says whether the app learned its address.
+- The admin page's checks show the port in use. If 7842 is taken (a second
+  station on the same machine), the relay takes the next free port up to
+  7849 and the checks say which: open that one.
+- `'discovery_port' => 7843` in `config.php` chooses another port; `0`
+  turns the service off. Restart the relay afterwards.
+- It needs no certificate set up. The relay makes its own (kept as
+  `relay/discovery.cert` and `.key` in the data folder) and the directory
+  tells apps its fingerprint over HTTPS.
+- Shared hosting that allows no UDP ports can't offer it: links through
+  such a station stay relayed unless apps may also use Slipstream Public as
+  a backup relay, whose service then answers.
+
+Needs station and apps from 0.40.
+
 ## Meetings
 
 Private-station meeting guests need the scoped relay-lease support introduced
@@ -302,6 +329,8 @@ slipstream-server --listen [::]:8080 --access-key <random-string> --org-name "Ac
 ```
 
 and put HTTPS in front of it (e.g. Caddy: `reverse_proxy 127.0.0.1:8080`).
+Open UDP 7842 as well, for direct connections (`--discovery-port`,
+`--no-discovery`; see *Direct connections* above).
 Configure apps with `slipstream set-server your.host --key <random-string>`.
 `packaging/server/slipstream-server.service` keeps it running under systemd.
 
@@ -309,5 +338,8 @@ Configure apps with `slipstream set-server your.host --key <random-string>`.
 
 - `SLIPSTREAM_RELAY_ONLY=1 slipstream connect <ID> --password …` forces a
   connection through the relay — the stats line then says `RELAY`.
+- Links between two networks stay on **RELAY**: UDP 7842 isn't open on the
+  server (see *Direct connections*), the station or apps are older than
+  0.40, or a router at one end lets nothing direct through.
 - Relay shows **NOT ROUTED**: Apache isn't forwarding `/relay` — check that
   `mod_proxy_http` and `mod_rewrite` are enabled and `.htaccess` is allowed.

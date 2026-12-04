@@ -105,6 +105,9 @@ pub struct ViewerStats {
     pub kbps: f32,
     pub rtt_ms: f32,
     pub relayed: bool,
+    /// This device knows its address on the internet (see
+    /// `net::public_address_known`): what a relayed link is missing, or not.
+    pub public_address: bool,
     pub width: u32,
     pub height: u32,
     /// Host capture → displayed on this machine is not measurable without
@@ -472,6 +475,7 @@ pub(crate) async fn connect(
     let fs = RemoteFs::new(conn.clone());
     let tunnel_conn = conn.clone();
     tokio::spawn(run(
+        endpoint.clone(),
         conn,
         send,
         recv,
@@ -649,6 +653,7 @@ impl SessionEnd {
 
 #[allow(clippy::too_many_arguments)]
 async fn run(
+    endpoint: Endpoint,
     conn: Connection,
     mut send: iroh::endpoint::SendStream,
     recv: iroh::endpoint::RecvStream,
@@ -664,6 +669,7 @@ async fn run(
 ) {
     let mut recv = MsgReader::<HostMsg>::spawn(recv);
     let ended = match session(
+        &endpoint,
         &conn,
         &mut send,
         &mut recv,
@@ -763,6 +769,7 @@ async fn receive_screens(
 
 #[allow(clippy::too_many_arguments)]
 async fn session(
+    endpoint: &Endpoint,
     conn: &Connection,
     send: &mut iroh::endpoint::SendStream,
     recv: &mut MsgReader<HostMsg>,
@@ -979,6 +986,7 @@ async fn session(
                     .find(|p| p.is_selected())
                     .map(|p| (p.rtt(), p.is_relay()))
                     .unwrap_or_default();
+                let public_address = slipstream_core::net::public_address_known(endpoint);
                 let (width, height) = *dims.lock().unwrap();
                 let frames = (f1 - f0).max(1);
                 let host = host_pace.lock().unwrap().clone();
@@ -995,7 +1003,11 @@ async fn session(
                         "link: {width}x{height}, {:.1} fps, {:.0} kbps, round trip {rtt_ms:.0} ms {}, decode {decode_ms:.1} ms; host: {}",
                         (f1 - last_log.2) as f32 / secs / pictures,
                         (b1 - last_log.1) as f32 * 8.0 / 1000.0 / secs,
-                        if relayed { "relayed" } else { "direct" },
+                        match (relayed, public_address) {
+                            (false, _) => "direct",
+                            (true, true) => "relayed (no direct path opened)",
+                            (true, false) => "relayed (this device's public address unknown)",
+                        },
                         if host.is_empty() { "no figures (older version)".to_string() } else { host_pace_text(&host) }
                     );
                     last_log = (Instant::now(), b1, f1);
@@ -1005,6 +1017,7 @@ async fn session(
                     kbps: (b1 - b0) as f32 * 8.0 / 1000.0 / secs,
                     rtt_ms,
                     relayed,
+                    public_address,
                     width,
                     height,
                     decode_ms,

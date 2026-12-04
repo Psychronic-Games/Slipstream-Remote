@@ -153,6 +153,7 @@ pub async fn handle(
                 "motd": app.motd,
                 "org": app.org_name,
                 "public_relays": app.public_relays,
+                "discovery": app.discovery,
             }))
             .into_response()
         }

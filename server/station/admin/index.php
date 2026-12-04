@@ -451,6 +451,8 @@ slip_page_start('Station admin', '../', 'admin-console');
         fclose($ping);
     }
     $proxied = strpos($status, ' 200') !== false;
+    $discovery = $relayUp ? slip_discovery() : null;
+    $discoveryWanted = (int)(slip_config()['discovery_port'] ?? 7842);
     $dataDir = realpath(slip_data_dir());
     $docRoot = realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: '';
     $dataInWebRoot = $docRoot && $dataDir && strpos($dataDir, $docRoot) === 0;
@@ -464,6 +466,13 @@ slip_page_start('Station admin', '../', 'admin-console');
         ['PHP may start the relay', slip_can_exec(), 'proc_open is disabled on this host. Run the relay as a service instead (see docs/SERVER.md).'],
         ['Relay running on 127.0.0.1:' . ($station['relay_port'] ?? '?'), $relayUp, 'See the relay log below.'],
         ['Web server forwards /relay to it', $proxied, 'Needs Apache with mod_rewrite + mod_proxy_http and AllowOverride FileInfo. Nginx: see docs/SERVER.md.'],
+        [$discovery
+            ? 'Direct connections: address discovery on UDP port ' . $discovery['port'] . ' (this port must be open in the firewall; the station cannot check that)'
+            : 'Direct connections: address discovery',
+         $discovery !== null,
+         $discoveryWanted > 0
+            ? 'Not running, so links between different networks all go through the relay. Restart the relay; it needs slipstream-server 0.40 or newer and a free UDP port (see the relay log).'
+            : 'Turned off (discovery_port is 0 in config.php), so links between different networks all go through the relay.'],
     ];
     ?>
   <h2>Station</h2>

@@ -62,7 +62,13 @@ performance, measured with emulated links (delay, loss, bandwidth):
   `base_url` for proxies, the relay restarted from heartbeats, backed-off
   self-update retries, per-account sign-in limits.
 
-The user is testing 0.39.0 on real machines; findings from that come first.
+The user is testing 0.39.x on real machines; findings from that come first.
+The first, on December 3: every link between two networks was relayed
+(direct only on one LAN), which felt sluggish even after 0.39.1. No station
+ran the address-discovery service iroh needs for hole punching. Unreleased
+work adds it to `slipstream-server` (UDP 7842) with the apps' side, checked
+between two emulated routers (`scripts/test-nat-direct.py`: DIRECT with it,
+RELAY without). **Not yet tried on the live stations or real routers.**
 
 ## Recent releases
 

@@ -46,6 +46,24 @@ slip_user_create('full-tech','Full recipient','local-full-password',false);
 slip_user_update('full-tech',function($account) { $account['devices']=array_map(fn($i)=>['id'=>100000000+$i],range(0,SLIP_MAX_DEVICES-1)); return $account; });
 '''
         subprocess.run([php, '-r', init, str(web / 'lib/slipstream.php')], check=True, capture_output=True)
+        # The relay's address-discovery record is announced only when whole.
+        discovery_test = '''require $argv[1];
+$file = slip_data_dir() . '/relay/discovery.json';
+@mkdir(dirname($file), 0750, true);
+if (slip_discovery() !== null) { fwrite(STDERR, "no record must mean no discovery"); exit(1); }
+$sha = str_repeat('ab', 32);
+file_put_contents($file, json_encode(['port' => 7843, 'sha256' => $sha]));
+if (slip_discovery() !== ['port' => 7843, 'sha256' => $sha]) { fwrite(STDERR, "a valid record must be announced"); exit(1); }
+foreach ([['port' => 0, 'sha256' => $sha], ['port' => 70000, 'sha256' => $sha], ['port' => 7842, 'sha256' => 'ABC'], ['port' => 7842], 'text'] as $bad) {
+    file_put_contents($file, json_encode($bad));
+    if (slip_discovery() !== null) { fwrite(STDERR, "bad record announced: " . json_encode($bad)); exit(1); }
+}
+file_put_contents($file, '{"port":78');
+if (slip_discovery() !== null) { fwrite(STDERR, "a cut-off record must not be announced"); exit(1); }
+unlink($file);
+'''
+        subprocess.run([php, '-r', discovery_test, str(web / 'lib/slipstream.php')], check=True, capture_output=True)
+        print('PHP station: address-discovery record validation passed', flush=True)
         # Exercise the bounded SQL batch as well as the file registry used by
         # the HTTP fixture below. It must return only IDs and online lamps.
         sql_test = '''require $argv[1];
@@ -193,6 +211,7 @@ echo json_encode(['payload'=>$payload,'sig'=>bin2hex(sodium_crypto_sign_detached
                            'password': 'must-never-be-stored'}
                 report = signed('inventory', inventory=summary)
                 assert call('hello')['inventory'] is False
+                assert call('hello')['discovery'] is None, 'no relay here: nothing to announce'
                 public_id = call('register', **registration)['id']
 
                 # Refreshing hundreds of online lamps uses one independent

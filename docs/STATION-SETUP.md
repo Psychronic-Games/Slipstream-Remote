@@ -120,6 +120,7 @@ should be green:
 | PHP may start the relay | `proc_open` is disabled on this host: run the relay as a service instead ([SERVER.md](SERVER.md#other-web-servers)). |
 | Relay running | Make `bin/slipstream-server-linux-x86_64` executable, press **Restart relay** and read the relay log at the bottom of the page. |
 | Web server forwards /relay | Enable `mod_rewrite` and `mod_proxy_http` and allow `.htaccess` overrides (`AllowOverride FileInfo`). On Nginx, see [SERVER.md](SERVER.md#other-web-servers). |
+| Direct connections: address discovery on UDP port 7842 | Press **Restart relay** and read the relay log. Green only says the service runs: **open that UDP port in the server's firewall** yourself, or links between different networks all go through the relay ([SERVER.md](SERVER.md#direct-connections-udp-7842)). |
 
 **Station software** shows the installed version and whether a newer release
 is available. **Client downloads** shows the apps the station offers.

@@ -225,11 +225,14 @@ try {
                 $body . '.' . hash_hmac('sha256', $body, $relayKey)]);
 
         case 'hello':
+            $relays = slip_relays();
             reply([
                 'ok' => true,
                 'version' => SLIP_VERSION,
                 'time' => time(),
-                'relays' => slip_relays(),
+                'relays' => $relays,
+                // Only with the relay it belongs to: its file outlives it.
+                'discovery' => $relays ? slip_discovery() : null,
                 'motd' => ($station['motd'] ?? '') !== '' ? $station['motd'] : null,
                 'org' => ($station['org'] ?? '') !== '' ? $station['org'] : null,
                 'public_relays' => (bool)($station['public_relays'] ?? true),

@@ -13,6 +13,30 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Links between different networks connect directly.** Until now a link
+  was only direct when both computers were on the same network; between two
+  homes or offices everything went through the station's relay (the stats
+  said RELAY), with twice the distance to travel and uneven frame pacing.
+  The cause: a computer behind a router never learned the address its
+  router gives it on the internet, so the two had nothing to try. Stations
+  now run an **address-discovery service** beside the relay (UDP port
+  **7842**), apps learn their public address from it, and a link starts on
+  the relay and moves to a direct path within a few seconds, without a
+  pause. Checked with two emulated home routers
+  (`scripts/test-nat-direct.py`): DIRECT with the service, RELAY without.
+  The relay still carries links where a router or firewall lets nothing
+  direct through.
+  - **Station operators: open UDP port 7842** in the server's firewall, and
+    update the station (this needs its new relay) and the apps. The admin
+    page's checks show the port; `discovery_port` in `config.php` changes
+    it or turns it off (0). A second station on the same machine takes the
+    next free port and says so.
+  - The service needs no certificate set up: it uses one of its own, which
+    apps accept only by the fingerprint the station's directory gives them
+    over HTTPS, and only for relay connections to that station.
+- **Why a link is relayed.** The stats tooltip and the log say whether this
+  computer knows its public address or the direct path simply didn't open.
+
 ## 0.39.1 — 2026-11-27
 
 - **Links through a station's relay are much smoother.** The relay held
