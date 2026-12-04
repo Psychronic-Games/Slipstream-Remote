@@ -101,6 +101,46 @@ struct Cli {
     /// Don't run the address-discovery service.
     #[arg(long, env = "SLIPSTREAM_NO_DISCOVERY")]
     no_discovery: bool,
+
+    /// How this server's own page looks: lcars (the default) or wasteland
+    /// (a green phosphor terminal), as on a station.
+    #[arg(long, env = "SLIPSTREAM_THEME", value_enum, default_value_t = Theme::Lcars)]
+    theme: Theme,
+}
+
+/// The looks of the server's own page (the station's themes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum Theme {
+    Lcars,
+    Wasteland,
+}
+
+impl Theme {
+    /// The page's stylesheet: no files to serve, so no web fonts.
+    fn css(self) -> &'static str {
+        match self {
+            Theme::Lcars => {
+                "body{background:#020308;color:#ffd6aa;font:18px/1.5 system-ui,sans-serif;margin:0;padding:24px}\
+                 .bar{background:#ff9900;border-radius:28px 0 0 0;height:28px;margin-bottom:24px}\
+                 h1{color:#ff9900;letter-spacing:.06em;text-transform:uppercase;margin:0 0 12px}\
+                 .k{color:#cc99cc;text-transform:uppercase;font-size:14px;letter-spacing:.08em}\
+                 .ok{color:#66ffaa}"
+            }
+            Theme::Wasteland => {
+                "body{background:#030a05;color:#a6ffc8;font:17px/1.5 ui-monospace,'DejaVu Sans Mono',Consolas,monospace;\
+                 margin:0;padding:24px}\
+                 body::after{content:'';position:fixed;inset:0;pointer-events:none;background:\
+                 repeating-linear-gradient(to bottom,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),\
+                 radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.32) 100%)}\
+                 .bar{background:#1aff7a;height:2px;margin-bottom:24px}\
+                 h1{color:#1aff7a;font-weight:400;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px;\
+                 text-shadow:0 0 6px rgba(26,255,122,.45)}h1::before{content:'> '}\
+                 .k{color:#6be79c;text-transform:uppercase;font-size:14px;letter-spacing:.08em}\
+                 .ok{color:#7dff5a}\
+                 @media (prefers-contrast:more){body::after{display:none}h1{text-shadow:none}}"
+            }
+        }
+    }
 }
 
 pub struct App {
@@ -116,6 +156,7 @@ pub struct App {
     access_key: Option<String>,
     org_name: Option<String>,
     public_relays: bool,
+    theme: Theme,
     limits: api::RateLimiter,
     seen: Mutex<HashSet<String>>,
 }
@@ -288,6 +329,7 @@ async fn build(cli: &Cli, relay_log: Arc<relay_log::RelayLog>) -> Result<Arc<App
         access_key: cli.access_key.clone().filter(|k| !k.is_empty()),
         org_name: cli.org_name.clone(),
         public_relays: !cli.no_public_relays,
+        theme: cli.theme,
         limits: Default::default(),
         seen: Mutex::new(HashSet::new()),
     }))
@@ -323,17 +365,14 @@ async fn status(State(app): State<Arc<App>>) -> Html<String> {
     Html(format!(
         r#"<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Slipstream server</title>
-<style>body{{background:#020308;color:#ffd6aa;font:18px/1.5 system-ui,sans-serif;margin:0;padding:24px}}
-.bar{{background:#ff9900;border-radius:28px 0 0 0;height:28px;margin-bottom:24px}}
-h1{{color:#ff9900;letter-spacing:.06em;text-transform:uppercase;margin:0 0 12px}}
-.k{{color:#cc99cc;text-transform:uppercase;font-size:14px;letter-spacing:.08em}}
-.ok{{color:#66ffaa}}</style>
+<style>{}</style>
 <div class="bar"></div><h1>Slipstream Remote server</h1>
 <p class="ok">● ONLINE · v{}</p>
 <p><span class="k">Devices known</span><br>{total}</p>
 <p><span class="k">Online now</span><br>{online}</p>
 <p><span class="k">Relay</span><br>{}</p>
 <p>Enter this site's address in the Slipstream app under CONFIG → Server address.</p>"#,
+        app.theme.css(),
         slipstream_core::APP_VERSION,
         if app.relay_enabled { "built-in relay active" } else { "public relays" }
     ))

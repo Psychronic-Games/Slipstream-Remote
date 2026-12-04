@@ -257,6 +257,38 @@ def main():
                 admin.save_visibility(owner='', group='Done one')
                 assert ('', 'Done one') not in assignments() and assignments()[('', 'Done two')] == ['admin', 'ordinary']
                 print('Station groups: inline saves across rows, clearing, CSRF/auth, input truncation, validation and write-failure preservation passed', flush=True)
+                # Themes: LCARS unless the station or the technician says otherwise.
+                def theme(browser, path='/admin/'):
+                    page = browser.request(path)
+                    return re.search(r'<html lang="en" data-theme="([a-z]+)">', page).group(1), 'assets/theme-' in page
+                def station_settings(**changes):
+                    station = json.loads((data / 'station.json').read_text())
+                    fields = {'org': station.get('org', ''), 'motd': station.get('motd', '')}
+                    fields.update({k: '1' for k in ('private', 'public_relays', 'approve_links', 'auto_update') if station.get(k)})
+                    admin.request('/admin/?tab=settings', action='settings', status=302, **{**fields, **changes})
+                    return json.loads((data / 'station.json').read_text())
+                assert theme(admin) == ('lcars', False) and theme(Browser(address), '/') == ('lcars', False)
+                assert station_settings(theme='wasteland')['theme'] == 'wasteland'
+                assert theme(admin) == ('wasteland', True) and theme(Browser(address), '/') == ('wasteland', True)
+                assert 'assets/theme-wasteland.css?v=' in admin.request('/admin/')
+                # A technician's own choice wins over the station's, for them only.
+                admin.request('/admin/?tab=techs', action='my_theme', theme='lcars', status=302)
+                assert json.loads((data / 'accounts/admin.json').read_text())['theme'] == 'lcars'
+                assert theme(admin) == ('lcars', False) and theme(Browser(address), '/') == ('wasteland', True)
+                admin.request('/admin/?tab=techs', action='my_theme', theme='', status=302)
+                assert 'theme' not in json.loads((data / 'accounts/admin.json').read_text())
+                assert theme(admin) == ('wasteland', True)
+                # Unknown names are never stored or put in a page; no change without the form's token.
+                admin.request('/admin/?tab=techs', action='my_theme', theme='../evil"', status=302)
+                assert 'theme' not in json.loads((data / 'accounts/admin.json').read_text())
+                admin.request('/admin/?tab=techs', status=400, csrf='invalid', action='my_theme', theme='lcars')
+                assert 'theme' not in json.loads((data / 'accounts/admin.json').read_text())
+                assert station_settings(theme='nonsense')['theme'] == 'lcars'
+                assert theme(admin) == ('lcars', False)
+                for name in ('theme-wasteland.css', 'VT323-Regular.woff2'):
+                    with urllib.request.urlopen(f'{address}/assets/{name}', timeout=10) as response:
+                        assert response.status == 200 and len(response.read()) > 1000
+                print('Station themes: station default, technician override and its removal, unknown names, CSRF and theme assets passed', flush=True)
                 assert 'Wrong username or password' in Browser(address).login('missing', 'ordinary-password', status=200)
                 assert 'Wrong username or password' in Browser(address).login('admin', 'wrong-password', status=200)
                 admin.request(action='tech_admin', username='ordinary', admin='1', status=302)

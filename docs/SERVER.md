@@ -221,6 +221,19 @@ admin page. `relay.log` in the data folder moves to `relay.log.1` once it
 reaches 32 MiB (the previous `relay.log.1` is replaced), so it can't fill
 the disk; the admin page shows and exports the current file.
 
+### Themes
+
+A station's pages come in themes: **LCARS** (the default) and **Wasteland**,
+a green phosphor terminal. **Settings → Theme** in the admin console sets
+the station's (its download page, and the console for technicians who
+haven't chosen); **Settings → My theme** is each technician's own choice
+for the console, kept with their account. A theme is one stylesheet,
+`assets/theme-<name>.css`, loaded after `station.css`, which takes every
+colour from variables; themes are listed in `SLIP_THEMES`
+(`lib/slipstream.php`). The standalone server's status page takes
+`--theme wasteland` (or `SLIPSTREAM_THEME=wasteland`). The apps have one
+look for now.
+
 ### Direct connections (UDP 7842)
 
 Beside the relay, the same program runs an **address-discovery service** on

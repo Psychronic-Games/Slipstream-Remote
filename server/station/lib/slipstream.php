@@ -1841,13 +1841,52 @@ function slip_trailer(): string
     return $json . pack('V', strlen($json)) . 'SLIPCFG1';
 }
 
-/** Shared page chrome (LCARS-style frame). */
-function slip_page_start(string $title, string $root = '', string $bodyClass = ''): void
+/**
+ * The looks a station's pages can have. LCARS is station.css itself; each
+ * other theme is assets/theme-<key>.css on top of it.
+ */
+const SLIP_THEMES = ['lcars' => 'LCARS', 'wasteland' => 'Wasteland'];
+const SLIP_THEME_DEFAULT = 'lcars';
+
+/** A known theme's key, or '' (which means "the default" wherever it's stored). */
+function slip_theme_key($theme): string
+{
+    return is_string($theme) && isset(SLIP_THEMES[$theme]) ? $theme : '';
+}
+
+/**
+ * The theme for a page: the signed-in technician's own choice, else the
+ * station's, else LCARS.
+ */
+function slip_theme(?array $user = null): string
+{
+    return slip_theme_key($user['theme'] ?? null)
+        ?: slip_theme_key(slip_station()['theme'] ?? null)
+        ?: SLIP_THEME_DEFAULT;
+}
+
+/** A theme picker's options; `$inherit` labels the "no choice of my own" entry. */
+function slip_theme_options(string $current, ?string $inherit = null): string
+{
+    $html = $inherit !== null ? '<option value=""' . ($current === '' ? ' selected' : '') . '>' . h($inherit) . '</option>' : '';
+    foreach (SLIP_THEMES as $key => $name) {
+        $html .= '<option value="' . h($key) . '"' . ($current === $key ? ' selected' : '') . '>' . h($name) . '</option>';
+    }
+    return $html;
+}
+
+/** Shared page chrome (the frame every theme draws its own way). */
+function slip_page_start(string $title, string $root = '', string $bodyClass = '', ?array $user = null): void
 {
     $org = slip_station()['org'] ?? '';
-    echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
+    $theme = slip_theme($user);
+    echo '<!doctype html><html lang="en" data-theme="' . h($theme) . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
     $cssVersion = (string)(@filemtime(SLIP_ROOT . '/assets/station.css') ?: 0);
     echo '<title>' . h($title) . '</title><link rel="stylesheet" href="' . h($root) . 'assets/station.css?v=' . h($cssVersion) . '">';
+    if ($theme !== SLIP_THEME_DEFAULT) {
+        $themeVersion = (string)(@filemtime(SLIP_ROOT . "/assets/theme-$theme.css") ?: 0);
+        echo '<link rel="stylesheet" href="' . h($root) . 'assets/theme-' . h($theme) . '.css?v=' . h($themeVersion) . '">';
+    }
     echo '<link rel="icon" type="image/svg+xml" href="' . h($root) . 'assets/logo.svg">';
     echo '<body class="' . h($bodyClass) . '"><div class="frame"><header><div class="elbow"></div><div class="seg s1"></div><div class="seg s2"></div>'
         . '<img class="logo" src="' . h($root) . 'assets/logo.svg" alt=""><h1>' . h($org !== '' ? $org : 'Slipstream Remote') . '</h1></header>';

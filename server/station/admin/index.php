@@ -304,6 +304,14 @@ switch ($action) {
             flash($e->getMessage(), true);
         }
         back('devices');
+    case 'my_theme':
+        // This technician's own look for the station's pages ('' follows the station's).
+        $mine = slip_theme_key($_POST['theme'] ?? null);
+        slip_user_update($admin['username'], function (array $a) use ($mine) {
+            if ($mine === '') unset($a['theme']); else $a['theme'] = $mine;
+            return $a;
+        });
+        back((string)($_GET['tab'] ?? ''));
     case 'settings':
         $changes = [
             'org' => slip_clip(trim((string)($_POST['org'] ?? '')), 80),
@@ -312,6 +320,7 @@ switch ($action) {
             'public_relays' => !empty($_POST['public_relays']),
             'approve_links' => !empty($_POST['approve_links']),
             'auto_update' => !empty($_POST['auto_update']),
+            'theme' => slip_theme_key($_POST['theme'] ?? null) ?: SLIP_THEME_DEFAULT,
         ];
         $dl = (string)($_POST['download_password'] ?? '');
         if (!empty($_POST['clear_download_password'])) {
@@ -418,7 +427,7 @@ if ($tab === 'devices' && isset($_GET['device'])) {
     if (!$selectedDevice) http_response_code(404);
 }
 
-slip_page_start('Station admin', '../', 'admin-console');
+slip_page_start('Station admin', '../', 'admin-console', $admin);
 ?>
 <nav class="tabs">
   <a href="./" class="<?= $tab === 'status' ? 'on' : '' ?>">Status</a>
@@ -996,6 +1005,17 @@ slip_page_start('Station admin', '../', 'admin-console');
   </div>
 
 <?php else: ?>
+  <h2 class="lav">My theme</h2>
+  <div class="panel">
+    <form method="post" class="my-theme" action="?tab=settings"><?= $form() ?><input type="hidden" name="action" value="my_theme">
+      <label class="k" for="my-theme">How these pages look for you (<?= h($admin['username']) ?>)</label>
+      <select name="theme" id="my-theme">
+        <?= slip_theme_options(slip_theme_key($admin['theme'] ?? null), 'The station\'s theme (' . SLIP_THEMES[slip_theme()] . ')') ?>
+      </select>
+      <button class="small blue">Use this theme</button>
+    </form>
+  </div>
+
   <h2>Settings</h2>
   <div class="panel">
     <form method="post"><?= $form() ?><input type="hidden" name="action" value="settings">
@@ -1003,6 +1023,10 @@ slip_page_start('Station admin', '../', 'admin-console');
       <input type="text" name="org" value="<?= h($station['org'] ?? '') ?>">
       <label class="k">Message shown in every app (optional)</label>
       <input type="text" name="motd" value="<?= h($station['motd'] ?? '') ?>">
+      <label class="k" for="station-theme">Theme</label>
+      <select name="theme" id="station-theme"><?= slip_theme_options(slip_theme()) ?></select>
+      <p class="dim">How this station's pages look: the download page and, for technicians who haven't
+        picked their own under <b>My theme</b> above, this console.</p>
       <label><input type="checkbox" name="private" value="1" <?= !empty($station['private']) ? 'checked' : '' ?>>
         Private — only apps from this station's download page can use it (recommended)</label>
       <label><input type="checkbox" name="public_relays" value="1" <?= !empty($station['public_relays']) ? 'checked' : '' ?>>
