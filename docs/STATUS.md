@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-03, at **0.40.1** (build 235, published 2026-12-03).
+*Updated 2026-12-04, at **0.41.0** (build 238, published 2026-12-04).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -74,10 +74,24 @@ uneven; **0.40.1** adds a playout buffer on the viewer and an even frame
 beat and fine timers on the host (the Windows host side is untried on real
 Windows as yet).
 
+**0.41.0** (December 4) takes the pointer out of the picture: it trailed
+the hand by a round trip plus encoding however smooth the video was. X11
+and Windows hosts report it separately and the viewer draws it at once
+(checked between a real X11 host and the viewer window, and the Windows
+pointer code under Wine; real Windows hosts and phones are next). Hosts
+sharing through Wayland's portal, Macs, Android and the Linux service still
+show it in the video. The same release brings station themes and a phone
+zoom limit that follows the remote screen's size.
+
 ## Recent releases
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.41.0**: the remote pointer drawn by the viewer, under its own mouse
+  (Windows and X11 hosts send its shape and position apart from the
+  picture); station themes (Wasteland beside LCARS, per station and per
+  technician, `slipstream-server --theme`); phones zoom in until remote
+  pixels are finger-sized.
 - **0.40.1**: even frame pacing (viewer playout buffer; hosts keep an even
   beat, the frame-rate limit is exact, 1 ms timers on Windows).
 - **0.40.0**: links between different networks connect directly (address

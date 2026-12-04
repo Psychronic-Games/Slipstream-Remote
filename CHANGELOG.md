@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.41.0 — 2026-12-04
+
 - **The pointer moves with your hand.** The remote computer's pointer was
   part of its picture, so it reached you a round trip late, after encoding
   and decoding: on a 60 ms link it trailed your hand by a tenth of a second
