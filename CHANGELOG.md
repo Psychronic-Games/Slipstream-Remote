@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.42.1 — 2026-12-04
+
 - **0.42.0 froze every link at "Awaiting signal".** The moment the first
   picture of a remote screen arrived, the window locked up for good, in
   either theme: the step that keeps Wasteland's scanlines off a remote
