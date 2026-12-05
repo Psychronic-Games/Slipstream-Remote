@@ -2343,7 +2343,7 @@ impl Link {
         let compact = detail != Detail::Full;
         let s = &self.stats;
         let (fps, mbps, rtt) = (
-            theme::glide(ui, "fps", s.fps),
+            theme::glide(ui, "fps", s.motion_fps),
             theme::glide(ui, "mbps", s.kbps / 1000.0),
             theme::glide(ui, "rtt", s.rtt_ms),
         );
@@ -2352,8 +2352,16 @@ impl Link {
         // nothing, so below 1 Mbit/s it's kbit/s.
         let (rate, rate_unit) =
             if mbps < 1.0 { (format!("{:.0}", mbps * 1000.0), "KBPS") } else { (format!("{mbps:.1}"), "MBPS") };
+        // A still screen sends no pictures (the pointer is drawn here): the
+        // rate is that of the picture while it moves.
+        let still = s.motion_fps <= 0.0;
+        let pace = if still {
+            "Still screen (no new pictures needed)".to_string()
+        } else {
+            format!("{fps:.0} frames a second while the picture moves ({:.0} pictures in the last second)", s.fps)
+        };
         let mut details = format!(
-            "{fps:.0} frames a second · {rate} {} · {rtt:.0} ms round trip · {} · decoding {:.1} ms a frame",
+            "{pace} · {rate} {} · {rtt:.0} ms round trip · {} · decoding {:.1} ms a frame",
             if rate_unit == "KBPS" { "kbit/s" } else { "Mbit/s" },
             if s.relayed { "through a relay" } else { "direct connection" },
             s.decode_ms
@@ -2393,10 +2401,11 @@ impl Link {
         if !compact {
             ui.label(RichText::new(path.0).font(theme::display(16.0)).color(path.1));
         }
+        let frames = if still { "  STILL".to_string() } else { format!("{fps:>3.0} FPS") };
         let text = match detail {
-            Detail::Fps => format!("{fps:.0} FPS"),
-            Detail::Compact => format!("{fps:>3.0} FPS · {rtt:>3.0} MS"),
-            Detail::Full => format!("{fps:>3.0} FPS · {rate:>4} {rate_unit} · {rtt:>3.0} MS"),
+            Detail::Fps => frames.trim_start().to_string(),
+            Detail::Compact => format!("{frames} · {rtt:>3.0} MS"),
+            Detail::Full => format!("{frames} · {rate:>4} {rate_unit} · {rtt:>3.0} MS"),
         };
         ui.label(RichText::new(text).font(theme::mono(15.0)).color(pal::BLUE())).on_hover_text(&details);
         let activity = self.files.lock().unwrap().activity();

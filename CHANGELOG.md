@@ -13,6 +13,14 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **The frame rate shown is the one you see.** The counter gave the
+  pictures received in the last second. A computer sends a picture only
+  when its screen changes, and since 0.41 not for the pointer either, so
+  a smooth link read "4 FPS" whenever little was happening. It now shows
+  the frame rate while the picture moves (a half second of scrolling at
+  60 reads 60, not 30), and **STILL** when nothing is changing. The
+  tooltip gives both figures.
+
 ## 0.42.1 — 2026-12-04
 
 - **0.42.0 froze every link at "Awaiting signal".** The moment the first

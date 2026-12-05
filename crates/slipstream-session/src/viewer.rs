@@ -120,7 +120,13 @@ pub enum ViewerEvent {
 
 #[derive(Debug, Clone, Default)]
 pub struct ViewerStats {
+    /// Pictures received in the last second. A host sends one only when
+    /// its screen changes (and, since 0.41, not for the pointer), so this
+    /// is low on a quiet screen however fast the link is.
     pub fps: f32,
+    /// The frame rate while the picture was moving: what smoothness looks
+    /// like. 0 when the screen was still.
+    pub motion_fps: f32,
     pub kbps: f32,
     pub rtt_ms: f32,
     pub relayed: bool,
@@ -802,11 +808,33 @@ impl Spread {
         }
     }
 
+    /// Events a second while they kept coming, since the last
+    /// [`take`](Self::take): the pace of the runs, pauses left out. 0 with
+    /// too few to say.
+    fn rate(&self) -> f32 {
+        if self.n < 3 || self.sum <= 0.0 { 0.0 } else { (self.n as f64 * 1000.0 / self.sum) as f32 }
+    }
+
     /// Milliseconds of spread since the last call.
     fn take(&mut self) -> f32 {
         let (n, sum, squares) = (self.n as f64, self.sum, self.squares);
         (self.n, self.sum, self.squares) = (0, 0.0, 0.0);
         if n < 2.0 { 0.0 } else { (squares / n - (sum / n).powi(2)).max(0.0).sqrt() as f32 }
+    }
+}
+
+/// The frame rate to show: the pace of the runs of frames (`runs`, 0 when
+/// there were too few close together to say), which a second that was
+/// mostly still doesn't water down. A slow stream's frames are too far
+/// apart to count as a run: then it's what arrived (`received` a second),
+/// and under two a second the screen is simply still.
+fn motion_fps(runs: f32, received: f32) -> f32 {
+    if runs > 0.0 {
+        runs.max(received)
+    } else if received >= 2.0 {
+        received
+    } else {
+        0.0
     }
 }
 
@@ -1100,9 +1128,9 @@ async fn session(
                 let frames = (f1 - f0).max(1);
                 let host = host_pace.lock().unwrap().clone();
                 let decode_ms = decode_us.swap(0, Ordering::Relaxed) as f32 / 1000.0 / frames as f32;
-                let (arrival_spread_ms, shown_spread_ms, smoothing_ms) = {
+                let (motion, arrival_spread_ms, shown_spread_ms, smoothing_ms) = {
                     let mut p = pacing.lock().unwrap();
-                    (p.arrived.take(), p.shown.take(), p.margin.as_secs_f32() * 1000.0)
+                    (p.shown.rate(), p.arrived.take(), p.shown.take(), p.margin.as_secs_f32() * 1000.0)
                 };
                 // Several screens at once: the rate of each picture (the
                 // bandwidth stays the total).
@@ -1127,6 +1155,7 @@ async fn session(
                 }
                 let _ = events.send(ViewerEvent::Stats(ViewerStats {
                     fps: (f1 - f0) as f32 / secs / pictures,
+                    motion_fps: motion_fps(motion / pictures, (f1 - f0) as f32 / secs / pictures),
                     kbps: (b1 - b0) as f32 * 8.0 / 1000.0 / secs,
                     rtt_ms,
                     relayed,
@@ -1330,6 +1359,38 @@ mod health_tests {
 
 #[cfg(test)]
 mod command_tests {
+    #[test]
+    fn the_frame_rate_shown_is_the_pace_of_motion() {
+        // Twelve frames a 60th of a second apart, then a still half second,
+        // then six more: 18 pictures in the second, moving at 60.
+        let start = Instant::now();
+        let mut shown = Spread::default();
+        let step = Duration::from_micros(16_667);
+        for i in 0..12 {
+            shown.add(start + step * i);
+        }
+        for i in 0..6 {
+            shown.add(start + Duration::from_millis(700) + step * i);
+        }
+        let runs = shown.rate();
+        assert!((runs - 60.0).abs() < 0.5, "{runs}");
+        assert!((motion_fps(runs, 18.0) - 60.0).abs() < 0.5);
+        shown.take();
+        assert_eq!(shown.rate(), 0.0, "counted afresh each second");
+        // A still screen, or one stray picture: still.
+        assert_eq!(motion_fps(0.0, 0.0), 0.0);
+        assert_eq!(motion_fps(0.0, 1.0), 0.0);
+        // A slow link's frames are too far apart to be a run: what arrived.
+        let mut slow = Spread::default();
+        for i in 0..7 {
+            slow.add(start + Duration::from_millis(143) * i);
+        }
+        assert_eq!(slow.rate(), 0.0);
+        assert_eq!(motion_fps(slow.rate(), 7.0), 7.0);
+        // A full second of motion reads the same either way.
+        assert_eq!(motion_fps(59.6, 60.0), 60.0);
+    }
+
     use super::*;
 
     #[tokio::test]
