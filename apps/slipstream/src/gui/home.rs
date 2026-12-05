@@ -34,7 +34,7 @@ fn service_id(app: &App, public: bool) -> Option<slipstream_core::directory::Dev
 pub fn ui(app: &mut App, ui: &mut Ui) {
     let t = app.time();
     if let Some(motd) = app.motd.clone() {
-        ui.label(RichText::new(motd).color(pal::BLUE).font(theme::body(15.0)));
+        ui.label(RichText::new(motd).color(pal::BLUE()).font(theme::body(15.0)));
         ui.add_space(4.0);
     }
     if !app.incoming.is_empty() {
@@ -48,18 +48,18 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
     #[cfg(target_os = "linux")]
     if std::env::var_os("WAYLAND_DISPLAY").is_some() && app.client.with_settings(|s| s.host.enabled) {
         if let Some(Err(error)) = app.screen_access.result.clone() {
-            ui.label(RichText::new(error).color(pal::GOLD));
+            ui.label(RichText::new(error).color(pal::GOLD()));
             ui.horizontal(|ui| {
-                if theme::pill(ui, "Retry screen access", pal::GREEN).clicked() {
+                if theme::pill(ui, "Retry screen access", pal::GREEN()).clicked() {
                     app.screen_access.start(&app.rt, &app.client, ui.ctx(), false);
                 }
-                if theme::pill(ui, "Screen permission…", pal::BLUE).clicked() {
+                if theme::pill(ui, "Screen permission…", pal::BLUE()).clicked() {
                     app.page = Page::Settings;
                 }
             });
             ui.add_space(6.0);
         } else if app.screen_access.busy() {
-            ui.label(RichText::new("Preparing screen access · approve the desktop dialog if shown").color(pal::GOLD));
+            ui.label(RichText::new("Preparing screen access · approve the desktop dialog if shown").color(pal::GOLD()));
         }
     }
 
@@ -158,9 +158,9 @@ fn station_tabs(app: &mut App, ui: &mut Ui) {
             app.select_public(true);
         }
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("SLIPSTREAM PUBLIC").font(theme::display_bold(18.0)).color(pal::LAVENDER));
+            ui.label(RichText::new("SLIPSTREAM PUBLIC").font(theme::display_bold(18.0)).color(pal::LAVENDER()));
             if !app.link_open
-                && theme::pill(ui, "Link to my organisation", pal::BLUE)
+                && theme::pill(ui, "Link to my organisation", pal::BLUE())
                     .on_hover_text(
                         "Use your support provider's own station: its address and setup code are on its download page",
                     )
@@ -172,7 +172,7 @@ fn station_tabs(app: &mut App, ui: &mut Ui) {
         if app.link_open {
             ui.add_space(4.0);
             link_fields(app, ui);
-            if theme::pill(ui, "Cancel", pal::BLUE).clicked() {
+            if theme::pill(ui, "Cancel", pal::BLUE()).clicked() {
                 app.link_open = false;
             }
         }
@@ -181,8 +181,8 @@ fn station_tabs(app: &mut App, ui: &mut Ui) {
         let mut public = app.selected_public;
         ui.horizontal_wrapped(|ui| {
             let label = app.org.as_deref().unwrap_or("My station");
-            station_tab(ui, &mut public, false, label, pal::BLUE);
-            station_tab(ui, &mut public, true, "Slipstream Public", pal::VIOLET);
+            station_tab(ui, &mut public, false, label, pal::BLUE());
+            station_tab(ui, &mut public, true, "Slipstream Public", pal::VIOLET());
         });
         app.select_public(public);
     }
@@ -199,18 +199,18 @@ fn station_tab(ui: &mut Ui, selected: &mut bool, value: bool, label: &str, color
         visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.5, color);
         visuals.widgets.active.bg_fill = color.gamma_multiply(0.35);
         visuals.widgets.active.bg_stroke = egui::Stroke::new(1.5, color);
-        let ink = if *selected == value { pal::BG } else { color };
+        let ink = if *selected == value { pal::BG() } else { color };
         ui.selectable_value(selected, value, RichText::new(label).font(theme::display_bold(18.0)).color(ink));
     });
 }
 
 fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
-    theme::panel(ui, "This device", pal::LAVENDER, |ui| {
-        ui.label(RichText::new("Give your partner this ID and password to let them in.").color(pal::DIM));
+    theme::panel(ui, "This device", pal::LAVENDER(), |ui| {
+        ui.label(RichText::new("Give your partner this ID and password to let them in.").color(pal::DIM()));
         ui.label(
             RichText::new("Only share them with someone you know. Never with a caller who contacted you unexpectedly.")
                 .small()
-                .color(pal::PEACH),
+                .color(pal::PEACH()),
         );
         ui.add_space(8.0);
 
@@ -224,13 +224,13 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
                 app.client.with_settings(|s| s.server.url.clone()).unwrap_or_default()
             })
             .small()
-            .color(pal::DIM),
+            .color(pal::DIM()),
         );
         let (status, color) = match &directory {
-            DirStatus::Online { .. } => ("ONLINE · READY FOR LINK", pal::GREEN),
-            DirStatus::Connecting | DirStatus::Ready => ("CONTACTING SERVER…", pal::GOLD),
-            DirStatus::NotConfigured => ("NO SERVER — SEE CONFIG", pal::RED),
-            DirStatus::Error(_) => ("SERVER CONNECTION FAILED", pal::RED),
+            DirStatus::Online { .. } => ("ONLINE · READY FOR LINK", pal::GREEN()),
+            DirStatus::Connecting | DirStatus::Ready => ("CONTACTING SERVER…", pal::GOLD()),
+            DirStatus::NotConfigured => ("NO SERVER — SEE CONFIG", pal::RED()),
+            DirStatus::Error(_) => ("SERVER CONNECTION FAILED", pal::RED()),
         };
         let own_id = match &directory {
             DirStatus::Online { id } => Some(*id),
@@ -242,23 +242,23 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
         let hosted = service_id(app, public);
         let id_text = hosted.or(own_id).map(|i| i.to_string()).unwrap_or_else(|| "--- --- ---".into());
 
-        ui.label(RichText::new("YOUR ID").font(theme::display(15.0)).color(pal::LAVENDER));
+        ui.label(RichText::new("YOUR ID").font(theme::display(15.0)).color(pal::LAVENDER()));
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(&id_text)
                     .font(theme::mono(if ui.available_width() < 420.0 { 32.0 } else { 44.0 }))
-                    .color(pal::TAN),
+                    .color(pal::TAN()),
             );
             ui.add_space(8.0);
-            if theme::pill_sized(ui, "Copy", pal::LAVENDER, vec2(70.0, 28.0)).clicked() {
+            if theme::pill_sized(ui, "Copy", pal::LAVENDER(), vec2(70.0, 28.0)).clicked() {
                 ui.ctx().copy_text(id_text.replace(' ', ""));
-                app.toast("ID copied", pal::LAVENDER);
+                app.toast("ID copied", pal::LAVENDER());
             }
         });
         ui.add_space(4.0);
         if app.via_service {
             if let DirStatus::Error(error) = &directory {
-                ui.label(RichText::new(error).color(pal::GOLD));
+                ui.label(RichText::new(error).color(pal::GOLD()));
             }
             // The service owns both its one-time code and permanent password.
             if cfg!(windows) {
@@ -267,7 +267,7 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
             ui.label(
                 RichText::new("REACHABLE THROUGH THE SLIPSTREAM SERVICE")
                     .font(theme::display(15.0))
-                    .color(pal::LAVENDER),
+                    .color(pal::LAVENDER()),
             );
             ui.label(
                 RichText::new(if cfg!(windows) {
@@ -275,7 +275,7 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
                 } else {
                     "Use this computer's unattended password with the ID above. The service shows whatever is on the screen, including the login screen and a locked session."
                 })
-                .color(pal::DIM),
+                .color(pal::DIM()),
             );
             if let (Some(h), Some(own)) = (hosted, own_id)
                 && h != own
@@ -284,7 +284,7 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
                     RichText::new(format!(
                         "The service has its own ID, shown above; this app's is {own}. Service updates and reinstalls preserve the service's ID."
                     ))
-                    .color(pal::PEACH),
+                    .color(pal::PEACH()),
                 );
             }
             ui.add_space(10.0);
@@ -299,11 +299,11 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
                 let color = if !running {
-                    pal::RED
+                    pal::RED()
                 } else if blind.is_some() && !desktop {
-                    pal::GOLD
+                    pal::GOLD()
                 } else {
-                    pal::GREEN
+                    pal::GREEN()
                 };
                 theme::lamp(ui.painter(), rect.center(), color, t);
                 let text = if !running {
@@ -319,7 +319,7 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
             });
             if desktop {
                 ui.add_space(6.0);
-                ui.label(RichText::new("While you are signed in, links use this desktop's own screen sharing, with the clipboard and sound. The service takes over when the session locks or ends.").color(pal::DIM));
+                ui.label(RichText::new("While you are signed in, links use this desktop's own screen sharing, with the clipboard and sound. The service takes over when the session locks or ends.").color(pal::DIM()));
             }
             if let Some(why) = &blind {
                 ui.add_space(6.0);
@@ -328,16 +328,16 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
                 } else {
                     "The screen can't be shown right now"
                 };
-                ui.label(RichText::new(format!("{what}: {why}.")).color(pal::PEACH));
+                ui.label(RichText::new(format!("{what}: {why}.")).color(pal::PEACH()));
             }
             #[cfg(any(windows, target_os = "linux"))]
             if !running {
                 ui.add_space(6.0);
                 if let Some(why) = crate::service::start_problem() {
-                    ui.label(RichText::new(why).color(pal::PEACH));
+                    ui.label(RichText::new(why).color(pal::PEACH()));
                 }
                 ui.add_enabled_ui(!app.service_busy(), |ui| {
-                    if theme::pill(ui, if app.service_busy() { "Starting…" } else { "Start the service" }, pal::GREEN)
+                    if theme::pill(ui, if app.service_busy() { "Starting…" } else { "Start the service" }, pal::GREEN())
                         .clicked()
                     {
                         let ctx = ui.ctx().clone();
@@ -359,11 +359,11 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
             ui.label(RichText::new(status).font(theme::display(17.0)).color(color));
         });
         if let DirStatus::Error(e) = &directory {
-            ui.label(RichText::new(e).font(theme::body(16.0)).color(pal::PEACH));
+            ui.label(RichText::new(e).font(theme::body(16.0)).color(pal::PEACH()));
             if let Ok(store) = slipstream_core::config::Store::open_default() {
                 let log = store.dir().join("slipstream.log").display().to_string();
-                ui.label(RichText::new("Log file:").small().color(pal::DIM));
-                ui.add(egui::Label::new(RichText::new(&log).small().monospace().color(pal::DIM)).truncate())
+                ui.label(RichText::new("Log file:").small().color(pal::DIM()));
+                ui.add(egui::Label::new(RichText::new(&log).small().monospace().color(pal::DIM())).truncate())
                     .on_hover_text(&log);
             }
         }
@@ -377,7 +377,7 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
                     "Unattended access enabled — your permanent password also works."
                 })
                 .small()
-                .color(pal::DIM),
+                .color(pal::DIM()),
             );
         }
     });
@@ -386,20 +386,20 @@ fn station_panel(app: &mut App, ui: &mut Ui, t: f64) {
 /// Show the code belonging to the actual host, including the Windows service.
 fn one_time_password(app: &mut App, ui: &mut Ui) {
     let password = if app.via_service { app.service_password.clone() } else { Some(app.password.clone()) };
-    ui.label(RichText::new("ONE-TIME CODE").font(theme::display(15.0)).color(pal::LAVENDER));
+    ui.label(RichText::new("ONE-TIME CODE").font(theme::display(15.0)).color(pal::LAVENDER()));
     if let Some(password) = password {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(&password)
                     .font(theme::mono(if ui.available_width() < 420.0 { 26.0 } else { 34.0 }))
-                    .color(pal::GOLD),
+                    .color(pal::GOLD()),
             );
             ui.add_space(8.0);
-            if theme::pill_sized(ui, "Copy", pal::LAVENDER, vec2(70.0, 28.0)).clicked() {
+            if theme::pill_sized(ui, "Copy", pal::LAVENDER(), vec2(70.0, 28.0)).clicked() {
                 ui.ctx().copy_text(password.clone());
-                app.toast("One-time code copied", pal::LAVENDER);
+                app.toast("One-time code copied", pal::LAVENDER());
             }
-            if theme::pill_sized(ui, "New", pal::VIOLET, vec2(64.0, 28.0)).clicked() {
+            if theme::pill_sized(ui, "New", pal::VIOLET(), vec2(64.0, 28.0)).clicked() {
                 app.regenerate_password();
             }
         });
@@ -408,9 +408,9 @@ fn one_time_password(app: &mut App, ui: &mut Ui) {
         } else {
             "The code changes after a session ends."
         };
-        ui.label(RichText::new(help).small().color(pal::DIM));
+        ui.label(RichText::new(help).small().color(pal::DIM()));
     } else {
-        ui.label(RichText::new("Waiting for the service's code…").color(pal::GOLD)).on_hover_text(
+        ui.label(RichText::new("Waiting for the service's code…").color(pal::GOLD())).on_hover_text(
             "Restart Slipstream to bring an older service up to date. Your unattended password continues to work.",
         );
     }
@@ -422,8 +422,8 @@ fn one_time_password(app: &mut App, ui: &mut Ui) {
 fn link_form(app: &mut App, ui: &mut Ui, t: f64) {
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
-        theme::lamp(ui.painter(), rect.center(), pal::RED, t);
-        ui.label(RichText::new("NOT CONNECTED TO A STATION").font(theme::display(17.0)).color(pal::RED));
+        theme::lamp(ui.painter(), rect.center(), pal::RED(), t);
+        ui.label(RichText::new("NOT CONNECTED TO A STATION").font(theme::display(17.0)).color(pal::RED()));
     });
     link_fields(app, ui);
 }
@@ -435,7 +435,7 @@ fn link_fields(app: &mut App, ui: &mut Ui) {
             "Press “Connect this app” on your support provider's download page, or enter the station address \
              and setup code shown there.",
         )
-        .color(pal::DIM),
+        .color(pal::DIM()),
     );
     ui.add_space(4.0);
     let field = |ui: &mut Ui, value: &mut String, hint: &str, width: f32| {
@@ -454,12 +454,12 @@ fn link_fields(app: &mut App, ui: &mut Ui) {
         let c = field(ui, &mut app.link_code, "SETUP CODE", 110.0);
         go = (a.lost_focus() || c.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let label = if app.linking() { "Connecting…" } else { "Connect" };
-        go |= ui.add_enabled(!app.linking(), |ui: &mut egui::Ui| theme::pill(ui, label, pal::ORANGE)).clicked();
+        go |= ui.add_enabled(!app.linking(), |ui: &mut egui::Ui| theme::pill(ui, label, pal::ORANGE())).clicked();
     });
     if go && !app.linking() {
         let code = slipstream_core::provision::normalize_code(&app.link_code);
         if app.link_station.trim().is_empty() || code.len() != slipstream_core::provision::CODE_LEN {
-            app.toast("Enter the station address and the 8-character setup code", pal::RED);
+            app.toast("Enter the station address and the 8-character setup code", pal::RED());
         } else {
             let link = slipstream_core::provision::StationLink { station: app.link_station.trim().to_string(), code };
             app.start_link(&ui.ctx().clone(), link, true, false);
@@ -469,8 +469,8 @@ fn link_fields(app: &mut App, ui: &mut Ui) {
 
 fn connect_panel(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    theme::panel(ui, "Establish link", pal::ORANGE, |ui| {
-        ui.label(RichText::new("Control another device.").color(pal::DIM));
+    theme::panel(ui, "Establish link", pal::ORANGE(), |ui| {
+        ui.label(RichText::new("Control another device.").color(pal::DIM()));
         ui.label(
             RichText::new(if app.selected_public || !app.client.has_custom_station() {
                 "Looking up IDs on Slipstream Public"
@@ -478,10 +478,10 @@ fn connect_panel(app: &mut App, ui: &mut Ui) {
                 "Looking up IDs on your self-hosted station"
             })
             .small()
-            .color(pal::LAVENDER),
+            .color(pal::LAVENDER()),
         );
         ui.add_space(8.0);
-        ui.label(RichText::new("PARTNER ID").font(theme::display(15.0)).color(pal::ORANGE));
+        ui.label(RichText::new("PARTNER ID").font(theme::display(15.0)).color(pal::ORANGE()));
         let field_font = theme::mono(22.0);
         let id_resp = ui.add(
             theme::text_input(&mut app.connect_id)
@@ -491,7 +491,7 @@ fn connect_panel(app: &mut App, ui: &mut Ui) {
                 .desired_width(f32::INFINITY),
         );
         ui.add_space(4.0);
-        ui.label(RichText::new("PASSWORD").font(theme::display(15.0)).color(pal::ORANGE));
+        ui.label(RichText::new("PASSWORD").font(theme::display(15.0)).color(pal::ORANGE()));
         let pw_resp = ui.add(
             theme::text_input(&mut app.connect_pw)
                 .id_salt(("partner-password", app.selected_public, &app.primary_station))
@@ -511,7 +511,7 @@ fn connect_panel(app: &mut App, ui: &mut Ui) {
             |ui| {
                 let busy = app.attempt.is_some();
                 let engage = ui.add_enabled(!busy, |ui: &mut egui::Ui| {
-                    theme::pill_sized(ui, "Engage", pal::ORANGE, vec2(120.0, 34.0))
+                    theme::pill_sized(ui, "Engage", pal::ORANGE(), vec2(120.0, 34.0))
                 });
                 if (engage.clicked() || (enter && !app.connect_pw.is_empty())) && !busy {
                     app.start_connect(&ctx);
@@ -532,9 +532,9 @@ fn recent_panel(app: &mut App, ui: &mut Ui) {
             _ => false,
         })
         .collect::<Vec<_>>();
-    theme::panel(ui, "Recent links", pal::BLUE, |ui| {
+    theme::panel(ui, "Recent links", pal::BLUE(), |ui| {
         if recent.is_empty() {
-            ui.label(RichText::new("Devices you connect to will appear here.").color(pal::DIM));
+            ui.label(RichText::new("Devices you connect to will appear here.").color(pal::DIM()));
             return;
         }
         ui.horizontal_wrapped(|ui| {
@@ -543,33 +543,33 @@ fn recent_panel(app: &mut App, ui: &mut Ui) {
                 let painter = ui.painter();
                 let hovered = resp.hovered();
                 if hovered {
-                    theme::glow(painter, rect, 10.0, pal::BLUE, 0.8);
+                    theme::glow(painter, rect, 10.0, pal::BLUE(), 0.8);
                 }
-                painter.rect_filled(rect, 10.0, if hovered { Color32::from_rgb(20, 28, 48) } else { pal::PANEL });
+                painter.rect_filled(rect, 10.0, if hovered { theme::pal::shade(20, 28, 48) } else { pal::PANEL() });
                 painter.rect_filled(
                     egui::Rect::from_min_size(rect.min, vec2(8.0, rect.height())),
                     egui::CornerRadius { nw: 10, sw: 10, ..Default::default() },
-                    pal::BLUE,
+                    pal::BLUE(),
                 );
                 painter.text(
                     rect.min + vec2(20.0, 8.0),
                     egui::Align2::LEFT_TOP,
                     r.name.to_uppercase(),
                     theme::display(18.0),
-                    pal::TAN,
+                    pal::TAN(),
                 );
                 painter.text(
                     rect.min + vec2(20.0, 34.0),
                     egui::Align2::LEFT_TOP,
                     format!("{}  ·  {}", r.id, r.os),
                     theme::mono(14.0),
-                    pal::BLUE,
+                    pal::BLUE(),
                 );
                 // ★: keep it in a signed-in station's list.
                 let star = egui::Rect::from_center_size(rect.right_top() + vec2(-18.0, 18.0), vec2(26.0, 26.0));
                 let star_resp =
                     ui.interact(star, resp.id.with("save"), Sense::click()).on_hover_text("Save in my devices");
-                theme::star(painter, star.shrink(5.0), if star_resp.hovered() { pal::GOLD } else { pal::DIM });
+                theme::star(painter, star.shrink(5.0), if star_resp.hovered() { pal::GOLD() } else { pal::DIM() });
                 star_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Save in my devices"));
                 if star_resp.clicked() {
                     super::saved::save_recent(app, r);
@@ -579,7 +579,7 @@ fn recent_panel(app: &mut App, ui: &mut Ui) {
                         Some(slipstream_session::StationRef::Primary) => app.select_public(false),
                         Some(slipstream_session::StationRef::Public) => app.select_public(true),
                         _ => {
-                            app.toast("Open + / New link to connect through this saved station", pal::GOLD);
+                            app.toast("Open + / New link to connect through this saved station", pal::GOLD());
                             continue;
                         }
                     }
@@ -618,16 +618,16 @@ pub(super) fn recent_prompt(app: &mut App, ctx: &egui::Context) {
     let Some(mut p) = app.recent_prompt.take() else { return };
     let (mut open, mut go) = (true, false);
     let title = format!("Connect to {}", p.name);
-    theme::window("recent-prompt", pal::ORANGE)
+    theme::window("recent-prompt", pal::ORANGE())
         .id(egui::Id::unique("recent-prompt"))
         .collapsible(false)
         .resizable(false)
         .default_width(380.0)
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .show(ctx, |ui| {
-            let chrome = theme::window_header(ui, &title, pal::ORANGE);
+            let chrome = theme::window_header(ui, &title, pal::ORANGE());
             open = !chrome.close;
-            ui.label(RichText::new(format!("{} · its one-time or unattended password", p.id)).color(pal::DIM));
+            ui.label(RichText::new(format!("{} · its one-time or unattended password", p.id)).color(pal::DIM()));
             let field = ui.add(
                 theme::text_input(&mut p.password)
                     .hint_text("password")
@@ -640,8 +640,8 @@ pub(super) fn recent_prompt(app: &mut App, ctx: &egui::Context) {
             go = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                go |= theme::pill(ui, "Engage", pal::ORANGE).clicked();
-                if theme::pill(ui, "Cancel", pal::BLUE).clicked() {
+                go |= theme::pill(ui, "Engage", pal::ORANGE()).clicked();
+                if theme::pill(ui, "Cancel", pal::BLUE()).clicked() {
                     open = false;
                 }
             });
@@ -665,14 +665,14 @@ pub(super) fn update_banner(app: &mut App, ui: &mut Ui) {
     let mut install = false;
     let mut dismiss = false;
     egui::Frame::new()
-        .fill(pal::GREEN.gamma_multiply(0.08))
-        .stroke(egui::Stroke::new(1.5, pal::GREEN.gamma_multiply(0.8)))
+        .fill(pal::GREEN().gamma_multiply(0.08))
+        .stroke(egui::Stroke::new(1.5, pal::GREEN().gamma_multiply(0.8)))
         .corner_radius(egui::CornerRadius::same(14))
         .inner_margin(egui::Margin::symmetric(16, 10))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new(if service_only { "◆ WINDOWS SERVICE UPDATE" } else { "◆ UPDATE AVAILABLE" }).font(theme::display_bold(18.0)).color(pal::GREEN));
+                ui.label(RichText::new(if service_only { "◆ WINDOWS SERVICE UPDATE" } else { "◆ UPDATE AVAILABLE" }).font(theme::display_bold(18.0)).color(pal::GREEN()));
                 ui.label(
                     RichText::new(if service_only { format!("Bring the service up to Slipstream {label}") } else { format!("Slipstream {label} — you have {}", slipstream_core::version_string()) })
                         .font(theme::body(16.0)),
@@ -687,21 +687,21 @@ pub(super) fn update_banner(app: &mut App, ui: &mut Ui) {
                         } else {
                             format!("DOWNLOADING {:.0}% · {} / {}", frac * 100.0, files::human_size(done), files::human_size(total))
                         };
-                        theme::progress(ui, frac, 260.0, pal::GREEN, &text);
+                        theme::progress(ui, frac, 260.0, pal::GREEN(), &text);
                     } else {
                         let label = if service_only { "Update service" } else if cfg!(target_os = "android") { "Install update" } else { "Install & restart" };
-                        install = theme::pill(ui, label, pal::GREEN).clicked();
+                        install = theme::pill(ui, label, pal::GREEN()).clicked();
                         dismiss = ui.small_button("Later").clicked();
                     }
                 });
             });
             if let Some(e) = error {
-                ui.label(RichText::new(e).color(pal::RED));
+                ui.label(RichText::new(e).color(pal::RED()));
             }
-            ui.label(RichText::new("Your settings, ID and passwords are kept.").small().color(pal::DIM));
+            ui.label(RichText::new("Your settings, ID and passwords are kept.").small().color(pal::DIM()));
             #[cfg(windows)]
             if app.via_service {
-                ui.label(RichText::new(if service_only { "Uses the app already installed. This window stays open; connections pause during the service restart. Windows may ask for administrator approval." } else { "Updates the app and Windows service together. Connections pause during the service restart; Windows may ask for administrator approval." }).small().color(pal::DIM));
+                ui.label(RichText::new(if service_only { "Uses the app already installed. This window stays open; connections pause during the service restart. Windows may ask for administrator approval." } else { "Updates the app and Windows service together. Connections pause during the service restart; Windows may ask for administrator approval." }).small().color(pal::DIM()));
             }
         });
     if install {
@@ -715,8 +715,8 @@ pub(super) fn update_banner(app: &mut App, ui: &mut Ui) {
 fn incoming_banner(app: &mut App, ui: &mut Ui, t: f64) {
     let pulse = 0.55 + 0.45 * ((t * 2.5).sin() as f32 * 0.5 + 0.5);
     let frame = egui::Frame::new()
-        .fill(pal::RED.gamma_multiply(0.18 * pulse + 0.05))
-        .stroke(egui::Stroke::new(2.0, pal::RED.gamma_multiply(pulse)))
+        .fill(pal::RED().gamma_multiply(0.18 * pulse + 0.05))
+        .stroke(egui::Stroke::new(2.0, pal::RED().gamma_multiply(pulse)))
         .corner_radius(egui::CornerRadius::same(14))
         .inner_margin(egui::Margin::symmetric(16, 10));
     frame.show(ui, |ui| {
@@ -728,7 +728,7 @@ fn incoming_banner(app: &mut App, ui: &mut Ui, t: f64) {
                 ui.label(
                     RichText::new(if s.chat_only { "◆ INBOUND CHAT" } else { "◆ INBOUND LINK" })
                         .font(theme::display_bold(18.0))
-                        .color(pal::RED),
+                        .color(pal::RED()),
                 );
                 ui.label(
                     RichText::new({
@@ -743,10 +743,10 @@ fn incoming_banner(app: &mut App, ui: &mut Ui, t: f64) {
                     .font(theme::body(17.0)),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if theme::pill(ui, "Terminate", pal::RED).clicked() {
+                    if theme::pill(ui, "Terminate", pal::RED()).clicked() {
                         end = Some(s.id);
                     }
-                    if theme::pill(ui, "Chat", pal::LAVENDER).clicked() {
+                    if theme::pill(ui, "Chat", pal::LAVENDER()).clicked() {
                         chat = Some(s.id);
                     }
                 });
@@ -799,19 +799,23 @@ pub fn incoming_windows(app: &mut App, ctx: &egui::Context) {
                         theme::dismiss_tool_viewport(&ctx, class == egui::ViewportClass::Deferred);
                         return;
                     }
-                    let (body, close) =
-                        theme::tool_frame(ui, "Support in progress", class == egui::ViewportClass::Deferred, pal::CYAN);
+                    let (body, close) = theme::tool_frame(
+                        ui,
+                        "Support in progress",
+                        class == egui::ViewportClass::Deferred,
+                        pal::CYAN(),
+                    );
                     let mut content = ui.new_child(egui::UiBuilder::new().max_rect(body));
                     egui::ScrollArea::vertical().max_height((body.height() - 60.0).max(40.0)).show(
                         &mut content,
                         |ui| {
-                            ui.label(RichText::new(&peer).color(pal::LAVENDER));
-                            ui.label(RichText::new(&chat.status).size(19.0).color(pal::TAN));
+                            ui.label(RichText::new(&peer).color(pal::LAVENDER()));
+                            ui.label(RichText::new(&chat.status).size(19.0).color(pal::TAN()));
                         },
                     );
                     content.add_space(8.0);
                     content.horizontal_wrapped(|ui| {
-                        if theme::pill(ui, "Stop support", pal::RED).clicked() {
+                        if theme::pill(ui, "Stop support", pal::RED()).clicked() {
                             #[cfg(windows)]
                             if let Some(sender) = &service_sender {
                                 sender.disconnect(session);
@@ -822,7 +826,7 @@ pub fn incoming_windows(app: &mut App, ctx: &egui::Context) {
                             client.disconnect_host_session(session);
                             chat.status_open = false;
                         }
-                        if theme::pill(ui, "Dismiss", pal::BLUE).clicked() {
+                        if theme::pill(ui, "Dismiss", pal::BLUE()).clicked() {
                             chat.status_open = false;
                         }
                     });
@@ -870,12 +874,12 @@ pub fn incoming_windows(app: &mut App, ctx: &egui::Context) {
                     egui::UserAttentionType::Informational,
                 ));
             }
-            ui.painter().rect_filled(ui.max_rect(), 0.0, pal::BG);
+            ui.painter().rect_filled(ui.max_rect(), 0.0, pal::BG());
             let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
             #[cfg(windows)]
             if let Some(sender) = &service_sender {
                 if !sender.connected() {
-                    inner.label(RichText::new("Reconnecting to host service…").color(pal::GOLD));
+                    inner.label(RichText::new("Reconnecting to host service…").color(pal::GOLD()));
                 }
                 chat_ui_with_echo(&mut inner, &mut chat.log, &mut chat.input, names, false, |text| {
                     sender.chat(session, text)
@@ -929,11 +933,11 @@ fn chat_ui_with_echo(
         |ui| {
             ui.set_width(ui.available_width());
             for (mine, text) in log.iter() {
-                let (who, color) = if *mine { (names.me, pal::ORANGE) } else { (names.them, pal::BLUE) };
+                let (who, color) = if *mine { (names.me, pal::ORANGE()) } else { (names.them, pal::BLUE()) };
                 let who =
                     if who.trim().is_empty() { if *mine { "This computer" } else { "Remote computer" } } else { who };
                 egui::Frame::new()
-                    .fill(pal::PANEL)
+                    .fill(pal::PANEL())
                     .corner_radius(8.0)
                     .stroke(egui::Stroke::new(1.0, color.gamma_multiply(0.4)))
                     .inner_margin(10)
@@ -947,7 +951,7 @@ fn chat_ui_with_echo(
                                 .truncate(),
                             );
                             if *mine {
-                                ui.label(RichText::new("(you)").small().color(pal::DIM));
+                                ui.label(RichText::new("(you)").small().color(pal::DIM()));
                             }
                         });
                         ui.label(text);
@@ -959,7 +963,7 @@ fn chat_ui_with_echo(
         let input_width = (ui.available_width() - 108.0).max(40.0);
         let resp = ui.add(theme::text_input(input).hint_text("Transmit a message…").desired_width(input_width));
         let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if (theme::console_button(ui, "Send", pal::ORANGE, theme::ConsoleIcon::Chat, false).clicked() || enter)
+        if (theme::console_button(ui, "Send", pal::ORANGE(), theme::ConsoleIcon::Chat, false).clicked() || enter)
             && !input.trim().is_empty()
         {
             let text = std::mem::take(input);
@@ -977,9 +981,9 @@ fn chat_ui_with_echo(
 
 /// "Links" page: all open outgoing sessions.
 pub fn links_ui(app: &mut App, ui: &mut Ui) {
-    theme::panel(ui, "Active links", pal::BLUE, |ui| {
+    theme::panel(ui, "Active links", pal::BLUE(), |ui| {
         if app.tabs.is_empty() {
-            ui.label(RichText::new("No active links. Use the Bridge to connect to a device.").color(pal::DIM));
+            ui.label(RichText::new("No active links. Use the Bridge to connect to a device.").color(pal::DIM()));
             return;
         }
         let mut open = None;
@@ -991,25 +995,25 @@ pub fn links_ui(app: &mut App, ui: &mut Ui) {
             let link = tab.link.lock().unwrap();
             ui.horizontal(|ui| {
                 let status = match &link.closed {
-                    Some(r) => (format!("TERMINATED — {r}"), pal::RED),
-                    None => (format!("{:.0} FPS · {:.1} MBPS", link.stats.fps, link.stats.kbps / 1000.0), pal::GREEN),
+                    Some(r) => (format!("TERMINATED — {r}"), pal::RED()),
+                    None => (format!("{:.0} FPS · {:.1} MBPS", link.stats.fps, link.stats.kbps / 1000.0), pal::GREEN()),
                 };
                 let name = match entry.screen {
                     Some(n) => format!("{} · SCREEN {n}", entry.name.to_uppercase()),
                     None => entry.name.to_uppercase(),
                 };
-                ui.label(RichText::new(name).font(theme::display(22.0)).color(pal::TAN));
-                ui.label(RichText::new(link.peer.to_string()).font(theme::mono(16.0)).color(pal::BLUE));
+                ui.label(RichText::new(name).font(theme::display(22.0)).color(pal::TAN()));
+                ui.label(RichText::new(link.peer.to_string()).font(theme::mono(16.0)).color(pal::BLUE()));
                 ui.label(RichText::new(status.0).font(theme::display(16.0)).color(status.1));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if theme::pill(ui, "End", pal::RED).clicked() {
+                    if theme::pill(ui, "End", pal::RED()).clicked() {
                         close = Some(tab.id);
                     }
-                    if theme::pill(ui, "View", pal::BLUE).clicked() {
+                    if theme::pill(ui, "View", pal::BLUE()).clicked() {
                         open = Some(tab.id);
                     }
                     if !ui.ctx().embed_viewports()
-                        && theme::pill(ui, if tab.detached { "Focus window" } else { "Open window" }, pal::VIOLET)
+                        && theme::pill(ui, if tab.detached { "Focus window" } else { "Open window" }, pal::VIOLET())
                             .clicked()
                     {
                         window = Some(tab.id);

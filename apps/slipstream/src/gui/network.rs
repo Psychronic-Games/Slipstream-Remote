@@ -372,7 +372,7 @@ impl NetworkScanner {
                 ui,
                 &format!("Network scan · {host}"),
                 class == egui::ViewportClass::Deferred,
-                pal::CYAN,
+                pal::CYAN(),
             );
             let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(body));
             if close || ui.input(|i| i.viewport().close_requested()) {
@@ -470,12 +470,12 @@ impl NetworkScanner {
                 let selected = self.topology == topology;
                 let button =
                     egui::Button::new(RichText::new(label).font(theme::display_bold(17.0)).color(if selected {
-                        pal::BG
+                        pal::BG()
                     } else {
-                        pal::LAVENDER
+                        pal::LAVENDER()
                     }))
-                    .fill(if selected { pal::CYAN } else { pal::PANEL })
-                    .stroke(Stroke::new(1.0, if selected { pal::CYAN } else { pal::LAVENDER }))
+                    .fill(if selected { pal::CYAN() } else { pal::PANEL() })
+                    .stroke(Stroke::new(1.0, if selected { pal::CYAN() } else { pal::LAVENDER() }))
                     .corner_radius(16.0)
                     .min_size(vec2(86.0, 32.0));
                 if ui.add(button).clicked() {
@@ -489,7 +489,7 @@ impl NetworkScanner {
                     if self.devices.len() == 1 { "" } else { "S" }
                 ))
                 .font(theme::display(18.0))
-                .color(pal::GOLD),
+                .color(pal::GOLD()),
             );
             ui.add(
                 theme::text_input(&mut self.filter)
@@ -505,25 +505,27 @@ impl NetworkScanner {
             }
         });
         if self.total > 0 {
-            ui.add(egui::ProgressBar::new(self.completed as f32 / self.total as f32).fill(pal::VIOLET).text(format!(
-                "{} · {}/{} address{} · {:.1}s",
-                self.status,
-                self.completed,
-                self.total,
-                if self.total == 1 { "" } else { "es" },
-                self.elapsed
-            )));
+            ui.add(egui::ProgressBar::new(self.completed as f32 / self.total as f32).fill(pal::VIOLET()).text(
+                format!(
+                    "{} · {}/{} address{} · {:.1}s",
+                    self.status,
+                    self.completed,
+                    self.total,
+                    if self.total == 1 { "" } else { "es" },
+                    self.elapsed
+                ),
+            ));
         } else {
-            ui.label(RichText::new(&self.status).color(pal::DIM));
+            ui.label(RichText::new(&self.status).color(pal::DIM()));
         }
         if self.names_rx.is_some() {
-            ui.label(RichText::new("Looking up device names…").small().color(pal::CYAN));
+            ui.label(RichText::new("Looking up device names…").small().color(pal::CYAN()));
         }
         if let Some(note) = &self.names_notice {
-            ui.label(RichText::new(note).small().color(pal::GOLD));
+            ui.label(RichText::new(note).small().color(pal::GOLD()));
         }
         if let Some(error) = &self.error {
-            ui.label(RichText::new(error).color(pal::RED));
+            ui.label(RichText::new(error).color(pal::RED()));
         }
         if let Some((interface, cidr)) = &self.surveyed {
             ui.label(
@@ -534,16 +536,16 @@ impl NetworkScanner {
                     interface.gateway.map(|g| g.to_string()).unwrap_or_else(|| "not reported".into())
                 ))
                 .small()
-                .color(pal::BLUE),
+                .color(pal::BLUE()),
             );
         }
         if self.web_rx.is_some() {
-            ui.label(RichText::new("Opening the remote browser…").color(pal::CYAN));
+            ui.label(RichText::new("Opening the remote browser…").color(pal::CYAN()));
         }
         if let Some(notice) = &self.web_notice {
             let (text, color) = match notice {
-                Ok(text) => (text, pal::GREEN),
-                Err(text) => (text, pal::RED),
+                Ok(text) => (text, pal::GREEN()),
+                Err(text) => (text, pal::RED()),
             };
             ui.label(RichText::new(text).color(color));
         }
@@ -560,7 +562,7 @@ impl NetworkScanner {
                     device.mac.as_deref().unwrap_or("MAC unavailable"),
                     self.role(address)
                 ))
-                .color(pal::TAN),
+                .color(pal::TAN()),
             );
             open_web = ports_ui(ui, device, web_enabled);
         }
@@ -585,15 +587,15 @@ impl NetworkScanner {
                 "80 HTTP / 443 HTTPS open in the REMOTE computer's browser; select a topology node for its port links.",
             )
             .small()
-            .color(pal::BLUE),
+            .color(pal::BLUE()),
         );
-        ui.label(RichText::new("Device names are best effort · TCP service names follow port conventions · silent devices may be missed").small().color(pal::DIM));
+        ui.label(RichText::new("Device names are best effort · TCP service names follow port conventions · silent devices may be missed").small().color(pal::DIM()));
         ui.label(
             RichText::new(
                 "Logical scan map: the remote gateway and discovered addresses; physical links are not discovered.",
             )
             .small()
-            .color(pal::DIM),
+            .color(pal::DIM()),
         );
     }
 
@@ -601,7 +603,7 @@ impl NetworkScanner {
         let busy = self.scan.is_some();
         ui.add_enabled_ui(!busy && self.support_rx.is_none() && connected, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("REMOTE ADAPTER").color(pal::CYAN));
+                ui.label(RichText::new("REMOTE ADAPTER").color(pal::CYAN()));
                 let mut selected = self.selected;
                 egui::ComboBox::from_id_salt("scan-adapter")
                     .width(ui.available_width().min(280.0))
@@ -636,7 +638,7 @@ impl NetworkScanner {
                         adapter.gateway.map(|g| g.to_string()).unwrap_or_else(|| "not reported".into())
                     ))
                     .small()
-                    .color(pal::DIM),
+                    .color(pal::DIM()),
                 );
             }
             ui.horizontal_wrapped(|ui| {
@@ -657,13 +659,13 @@ impl NetworkScanner {
         let request = self.request();
         ui.horizontal_wrapped(|ui| {
             if busy {
-                if theme::pill(ui, "Stop scan", pal::RED).clicked() {
+                if theme::pill(ui, "Stop scan", pal::RED()).clicked() {
                     self.stop();
                 }
             } else if ui
                 .add_enabled(
                     connected && request.is_ok(),
-                    egui::Button::new(RichText::new("SCAN NETWORK").color(pal::CYAN)),
+                    egui::Button::new(RichText::new("SCAN NETWORK").color(pal::CYAN())),
                 )
                 .clicked()
                 && let Ok(request) = request.clone()
@@ -697,11 +699,11 @@ impl NetworkScanner {
                                 r.ports.len()
                             ))
                             .small()
-                            .color(pal::DIM),
+                            .color(pal::DIM()),
                         );
                     }
                     Err(e) => {
-                        ui.label(RichText::new(e).small().color(pal::GOLD));
+                        ui.label(RichText::new(e).small().color(pal::GOLD()));
                     }
                 }
             }
@@ -758,33 +760,33 @@ impl NetworkScanner {
         let mut open_web = None;
         let devices = self.visible();
         if devices.is_empty() {
-            ui.label(RichText::new("No matching devices yet").color(pal::DIM));
+            ui.label(RichText::new("No matching devices yet").color(pal::DIM()));
             return None;
         }
         egui::Grid::new("network-table").num_columns(6).striped(true).spacing([20.0, 10.0]).show(ui, |ui| {
             for title in ["IP ADDRESS", "DEVICE NAME", "ROLE", "MAC ADDRESS", "DISCOVERY", "OPEN TCP PORTS"] {
-                ui.label(RichText::new(title).font(theme::display(17.0)).color(pal::CYAN));
+                ui.label(RichText::new(title).font(theme::display(17.0)).color(pal::CYAN()));
             }
             ui.end_row();
             for device in devices {
                 if ui
                     .selectable_label(
                         self.selected_device == Some(device.address),
-                        RichText::new(device.address.to_string()).monospace().color(pal::TAN),
+                        RichText::new(device.address.to_string()).monospace().color(pal::TAN()),
                     )
                     .clicked()
                 {
                     self.select_device(device.address);
                 }
                 let name = self.names.get(&device.address);
-                ui.label(RichText::new(name.map(|n| n.name.as_str()).unwrap_or("—")).color(pal::TAN)).on_hover_text(
+                ui.label(RichText::new(name.map(|n| n.name.as_str()).unwrap_or("—")).color(pal::TAN())).on_hover_text(
                     name.map(|n| n.source.as_str()).unwrap_or("No name was reported by DNS, NetBIOS or mDNS"),
                 );
-                ui.label(RichText::new(self.role(device.address)).color(pal::LAVENDER));
-                ui.label(RichText::new(device.mac.as_deref().unwrap_or("—")).monospace().color(pal::DIM));
+                ui.label(RichText::new(self.role(device.address)).color(pal::LAVENDER()));
+                ui.label(RichText::new(device.mac.as_deref().unwrap_or("—")).monospace().color(pal::DIM()));
                 ui.label(
                     RichText::new(if device.responded { "Responded" } else { "Neighbor entry" })
-                        .color(if device.responded { pal::GREEN } else { pal::GOLD }),
+                        .color(if device.responded { pal::GREEN() } else { pal::GOLD() }),
                 )
                 .on_hover_text(if device.responded {
                     "Answered TCP or ICMP"
@@ -859,8 +861,8 @@ impl NetworkScanner {
                     if let Some(mac)=&device.mac && ui.button("Use MAC for wake").clicked() {self.wake_mac=mac.clone();}
                 });
             } else {ui.label("Select a discovered device to connect through this workstation.");}
-            if !self.can_tunnel {ui.label(RichText::new("Enable Port forwarding in the remote host's Config to connect through it.").small().color(pal::GOLD));}
-            ui.label(RichText::new("Tunnels listen only on this computer's loopback address and end with this link. Some web interfaces need their original hostname/certificate or redirect configuration.").small().color(pal::DIM));
+            if !self.can_tunnel {ui.label(RichText::new("Enable Port forwarding in the remote host's Config to connect through it.").small().color(pal::GOLD()));}
+            ui.label(RichText::new("Tunnels listen only on this computer's loopback address and end with this link. Some web interfaces need their original hostname/certificate or redirect configuration.").small().color(pal::DIM()));
             let mut remove=None;
             for (i,tunnel) in self.tunnels.iter().enumerate() {
                 ui.horizontal_wrapped(|ui| {
@@ -869,7 +871,7 @@ impl NetworkScanner {
                     if ui.button("Copy endpoint").clicked() {ctx.copy_text(endpoint);}
                     if ui.button("Close tunnel").clicked() {remove=Some(i);}
                 });
-                if let Some(error)=tunnel.status().last_error {ui.label(RichText::new(error).color(pal::RED));}
+                if let Some(error)=tunnel.status().last_error {ui.label(RichText::new(error).color(pal::RED()));}
             }
             if let Some(i)=remove {self.tunnels.remove(i);}
             ui.separator();
@@ -877,14 +879,14 @@ impl NetworkScanner {
                 ui.label("Wake MAC");ui.add(theme::text_input(&mut self.wake_mac).desired_width(180.0).hint_text("00:11:22:33:44:55"));
                 wake=ui.add_enabled(connected && self.can_open_web && !busy,egui::Button::new("Send wake packet")).clicked();
             });
-            ui.label(RichText::new("Uses the selected adapter's LAN broadcast. The host must allow Wake-on-LAN, Control and Network scan; the sleeping device must have wake enabled. Packet delivery does not confirm it woke.").small().color(pal::DIM));
+            ui.label(RichText::new("Uses the selected adapter's LAN broadcast. The host must allow Wake-on-LAN, Control and Network scan; the sleeping device must have wake enabled. Packet delivery does not confirm it woke.").small().color(pal::DIM()));
             ui.separator();
             ui.horizontal_wrapped(|ui| {
                 ui.label("DNS name");ui.add(theme::text_input(&mut self.diagnostic_name).desired_width(190.0));
                 ui.label("Compare resolver");ui.add(theme::text_input(&mut self.comparison_dns).desired_width(160.0).hint_text("optional IP"));
                 diagnose=ui.add_enabled(connected && !busy && self.scan.is_none(),egui::Button::new("Run diagnostics")).clicked();
             });
-            ui.label(RichText::new("Queries the host's configured resolvers and optional comparison resolver, checks gateway ICMP and verifies its station API. The DNS name is sent to those resolvers.").small().color(pal::DIM));
+            ui.label(RichText::new("Queries the host's configured resolvers and optional comparison resolver, checks gateway ICMP and verifies its station API. The DNS name is sent to those resolvers.").small().color(pal::DIM()));
             for section in &self.diagnostic {for (key,value) in &section.rows {ui.label(format!("{key}: {value}"));}}
             if !self.diagnostic.is_empty() && ui.button("Copy diagnostics").clicked() {ctx.copy_text(self.diagnostic_text());}
         });
@@ -900,10 +902,10 @@ impl NetworkScanner {
         if let Some(result) = &self.support_notice {
             match result {
                 Ok(text) => {
-                    ui.label(RichText::new(text).color(pal::GREEN));
+                    ui.label(RichText::new(text).color(pal::GREEN()));
                 }
                 Err(text) => {
-                    ui.label(RichText::new(text).color(pal::RED));
+                    ui.label(RichText::new(text).color(pal::RED()));
                 }
             }
         }
@@ -956,7 +958,7 @@ impl NetworkScanner {
 
     fn topology(&mut self, ui: &mut Ui, host: &str) {
         let Some((interface, cidr)) = self.surveyed.clone() else {
-            ui.label(RichText::new("Run a scan to chart the remote network").color(pal::DIM));
+            ui.label(RichText::new("Run a scan to chart the remote network").color(pal::DIM()));
             return;
         };
         let width = ui.available_width().max(280.0);
@@ -968,7 +970,7 @@ impl NetworkScanner {
         let center = area.center().x;
         let gateway_rect =
             Rect::from_center_size(pos2(center, area.top() + 45.0), vec2(310.0_f32.min(width - 12.0), 82.0));
-        painter.rect_filled(gateway_rect, 18.0, pal::GOLD);
+        painter.rect_filled(gateway_rect, 18.0, pal::GOLD());
         let gateway_text = interface
             .gateway
             .map(|ip| format!("REMOTE GATEWAY   {ip}"))
@@ -979,12 +981,12 @@ impl NetworkScanner {
             Align2::CENTER_TOP,
             gateway_text,
             theme::display_bold(18.0),
-            pal::BG,
+            pal::BG(),
         );
         if let Some(address) = interface.gateway {
             let device = self.devices.get(&address);
             let name = self.names.get(&address).map(|n| n.name.as_str()).unwrap_or("Name not reported");
-            gp.text(pos2(center, gateway_rect.top() + 35.0), Align2::CENTER_TOP, name, theme::body(17.0), pal::BG);
+            gp.text(pos2(center, gateway_rect.top() + 35.0), Align2::CENTER_TOP, name, theme::body(17.0), pal::BG());
             gp.text(
                 pos2(center, gateway_rect.top() + 59.0),
                 Align2::CENTER_TOP,
@@ -992,7 +994,7 @@ impl NetworkScanner {
                     .map(|d| format!("{} open TCP ports", d.open_ports.len()))
                     .unwrap_or_else(|| "Reported by the remote adapter".into()),
                 theme::mono(12.0),
-                pal::BG,
+                pal::BG(),
             );
             let detail = device
                 .map(|d| ports_text(&d.open_ports))
@@ -1006,17 +1008,17 @@ impl NetworkScanner {
             }
         }
         let bus_y = area.top() + 130.0;
-        painter.line_segment([pos2(center, gateway_rect.bottom()), pos2(center, bus_y)], Stroke::new(2.0, pal::GOLD));
+        painter.line_segment([pos2(center, gateway_rect.bottom()), pos2(center, bus_y)], Stroke::new(2.0, pal::GOLD()));
         painter.line_segment(
             [pos2(area.left() + 10.0, bus_y), pos2(area.right() - 10.0, bus_y)],
-            Stroke::new(5.0, pal::VIOLET),
+            Stroke::new(5.0, pal::VIOLET()),
         );
         painter.text(
             pos2(area.left() + 12.0, bus_y - 10.0),
             Align2::LEFT_BOTTOM,
             format!("SCAN RANGE   {cidr}"),
             theme::mono(15.0),
-            pal::LAVENDER,
+            pal::LAVENDER(),
         );
         for (index, device) in devices.iter().enumerate() {
             let (col, row) = (index % columns, index / columns);
@@ -1031,25 +1033,25 @@ impl NetworkScanner {
             if row > 0 {
                 painter.line_segment(
                     [pos2(area.left() + 5.0, bus_y), pos2(area.left() + 5.0, row_bus)],
-                    Stroke::new(1.0, pal::VIOLET),
+                    Stroke::new(1.0, pal::VIOLET()),
                 );
                 painter.line_segment(
                     [pos2(area.left() + 5.0, row_bus), pos2(area.right() - 10.0, row_bus)],
-                    Stroke::new(1.0, pal::VIOLET),
+                    Stroke::new(1.0, pal::VIOLET()),
                 );
             }
             painter.line_segment(
                 [pos2(x, if row == 0 { bus_y } else { row_bus }), pos2(x, card.top())],
-                Stroke::new(1.0, pal::VIOLET),
+                Stroke::new(1.0, pal::VIOLET()),
             );
             let color = if device.address == interface.address {
-                pal::CYAN
+                pal::CYAN()
             } else if device.responded {
-                pal::BLUE
+                pal::BLUE()
             } else {
-                pal::DIM
+                pal::DIM()
             };
-            painter.rect_filled(card, 12.0, pal::PANEL);
+            painter.rect_filled(card, 12.0, pal::PANEL());
             painter.rect_stroke(
                 card,
                 12.0,
@@ -1072,7 +1074,7 @@ impl NetworkScanner {
                     "Name not reported".into()
                 },
                 theme::mono(14.0),
-                pal::TAN,
+                pal::TAN(),
             );
             cp.text(
                 pos2(card.left() + 16.0, card.top() + 60.0),
@@ -1084,7 +1086,7 @@ impl NetworkScanner {
                     if device.open_ports.len() == 1 { "" } else { "S" }
                 ),
                 theme::mono(12.0),
-                pal::DIM,
+                pal::DIM(),
             );
             let hint = format!(
                 "{}\n{}\n{}\n{}",
@@ -1134,14 +1136,14 @@ impl NetworkScanner {
 /// Other ports remain informational; no local hyperlink is created.
 fn ports_ui(ui: &mut Ui, device: &NetworkDevice, enabled: bool) -> Option<(Ipv4Addr, u16)> {
     if device.open_ports.is_empty() {
-        ui.label(RichText::new(ports_text(&[])).color(pal::BLUE));
+        ui.label(RichText::new(ports_text(&[])).color(pal::BLUE()));
         return None;
     }
     let web = device.open_ports.iter().any(|p| matches!(p, 80 | 443));
     let frame = if web {
         egui::Frame::new()
-            .fill(egui::Color32::from_rgb(12, 28, 40))
-            .stroke(Stroke::new(1.0, pal::BLUE.gamma_multiply(0.7)))
+            .fill(theme::pal::shade(12, 28, 40))
+            .stroke(Stroke::new(1.0, pal::BLUE().gamma_multiply(0.7)))
             .corner_radius(6.0)
             .inner_margin(6)
     } else {
@@ -1152,15 +1154,15 @@ fn ports_ui(ui: &mut Ui, device: &NetworkDevice, enabled: bool) -> Option<(Ipv4A
         ui.horizontal_wrapped(|ui| {
             for &port in &device.open_ports {
                 if let Ok(url) = network::web_url(device.address,port) {
-                    let color = if port == 443 {pal::GREEN} else {pal::BLUE};
-                    let button = egui::Button::new(RichText::new(format!("{port} {} ↗",network::service(port))).color(pal::BG))
+                    let color = if port == 443 {pal::GREEN()} else {pal::BLUE()};
+                    let button = egui::Button::new(RichText::new(format!("{port} {} ↗",network::service(port))).color(pal::BG()))
                         .fill(color).corner_radius(6.0).min_size(vec2(0.0,28.0));
                     if ui.add_enabled(enabled,button).on_hover_text(format!("Open {url} in the REMOTE computer's default browser"))
                         .on_disabled_hover_text("Requires an active session with remote control enabled; wait for any browser request to finish").clicked() {
                         clicked = Some((device.address,port));
                     }
                 } else {
-                    ui.label(RichText::new(format!("{port} {}",network::service(port))).color(pal::BLUE));
+                    ui.label(RichText::new(format!("{port} {}",network::service(port))).color(pal::BLUE()));
                 }
             }
         });

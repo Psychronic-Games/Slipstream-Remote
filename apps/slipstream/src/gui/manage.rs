@@ -103,7 +103,7 @@ fn menu(app: &mut App, response: &Response, t: Target, console_open: bool) {
     let mut set_up = false;
     theme::console_menu(response).show(|ui| {
         ui.set_min_width(260.0);
-        ui.label(RichText::new(t.name.to_uppercase()).font(theme::display(15.0)).color(pal::PEACH));
+        ui.label(RichText::new(t.name.to_uppercase()).font(theme::display(15.0)).color(pal::PEACH()));
         for action in [PowerAction::Restart, PowerAction::RestartSafeMode, PowerAction::RestartToFirmware] {
             if ui
                 .add_enabled(online && !busy, egui::Button::new(format!("{}…", action.label())))
@@ -126,7 +126,7 @@ fn menu(app: &mut App, response: &Response, t: Target, console_open: bool) {
         }
         if let Some(controller) = &t.management.controller {
             ui.separator();
-            ui.label(RichText::new(controller.kind.label()).small().color(pal::DIM));
+            ui.label(RichText::new(controller.kind.label()).small().color(pal::DIM()));
             if console_open {
                 if ui.button("Close management console").clicked() {
                     close_console = true;
@@ -168,15 +168,15 @@ fn menu(app: &mut App, response: &Response, t: Target, console_open: bool) {
     });
     if close_console {
         app.manage.consoles.retain(|c| !(c.account == t.account && c.device == t.device.id));
-        app.toast(format!("Closed the management console for {}", t.name), pal::LAVENDER);
+        app.toast(format!("Closed the management console for {}", t.name), pal::LAVENDER());
     }
     if copy_password && let Some(sealed) = t.management.controller.as_ref().and_then(|c| c.secret.as_ref()) {
         match app.client.open_secret(&t.account, t.device.id, sealed) {
             Ok(password) => {
                 response.ctx.copy_text(password);
-                app.toast("Controller password copied", pal::GREEN);
+                app.toast("Controller password copied", pal::GREEN());
             }
-            Err(e) => app.toast(format!("{e:#}"), pal::RED),
+            Err(e) => app.toast(format!("{e:#}"), pal::RED()),
         }
     }
     if set_up {
@@ -199,16 +199,16 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         let what = what.clone();
         app.manage.job = None;
         match result {
-            Ok(Outcome::Message(text)) => app.toast(text, pal::GREEN),
+            Ok(Outcome::Message(text)) => app.toast(text, pal::GREEN()),
             Ok(Outcome::Console(console)) => {
                 ctx.open_url(egui::OpenUrl::new_tab(console.console.url.clone()));
                 app.toast(
                     "Management console opened in your browser (its certificate is self-signed: allow it there)",
-                    pal::GREEN,
+                    pal::GREEN(),
                 );
                 app.manage.consoles.push(*console);
             }
-            Err(e) => app.toast(format!("{what}: {e}"), pal::RED),
+            Err(e) => app.toast(format!("{what}: {e}"), pal::RED()),
         }
     }
     if app.manage.job.is_some() {
@@ -227,14 +227,14 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         _ => (String::new(), String::new()),
     };
     let (mut go, mut cancel) = (false, false);
-    theme::modal("manage-confirm", pal::RED).show(ctx, |ui| {
+    theme::modal("manage-confirm", pal::RED()).show(ctx, |ui| {
         ui.set_width(theme::dialog_width(ctx, 420.0));
-        cancel = theme::window_header_with_close(ui, &title, pal::RED, pal::BLUE).close;
+        cancel = theme::window_header_with_close(ui, &title, pal::RED(), pal::BLUE()).close;
         ui.label(body);
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            go = theme::pill(ui, title.trim_end_matches('?'), pal::RED).clicked();
-            cancel |= theme::pill(ui, "Cancel", pal::BLUE).clicked();
+            go = theme::pill(ui, title.trim_end_matches('?'), pal::RED()).clicked();
+            cancel |= theme::pill(ui, "Cancel", pal::BLUE()).clicked();
         });
     });
     if go {
@@ -246,7 +246,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
 
 fn start(app: &mut App, ctx: &egui::Context, t: &Target, action: Action) {
     if app.manage.job.is_some() {
-        app.toast("One moment: still working on the last request", pal::GOLD);
+        app.toast("One moment: still working on the last request", pal::GOLD());
         return;
     }
     let gateway = t.management.gateway;
@@ -255,7 +255,7 @@ fn start(app: &mut App, ctx: &egui::Context, t: &Target, action: Action) {
     let password = match controller.as_ref().and_then(|c| c.secret.as_ref()) {
         Some(sealed) => match app.client.open_secret(&t.account, t.device.id, sealed) {
             Ok(p) => p,
-            Err(e) => return app.toast(format!("{e:#}"), pal::RED),
+            Err(e) => return app.toast(format!("{e:#}"), pal::RED()),
         },
         None => String::new(),
     };
@@ -268,7 +268,7 @@ fn start(app: &mut App, ctx: &egui::Context, t: &Target, action: Action) {
         Action::Console => format!("Management console for {name}"),
         Action::Power(p) => format!("{} {name}", p.label()),
     };
-    app.toast(format!("{what}…"), pal::BLUE);
+    app.toast(format!("{what}…"), pal::BLUE());
     let (tx, rx) = oneshot::channel();
     let wake = ctx.clone();
     app.rt.spawn(async move {

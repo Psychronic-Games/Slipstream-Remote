@@ -51,7 +51,7 @@ pub(super) fn button(active: &mut Active, app: &App, ui: &mut Ui) {
     if let Some(recorder) = &r.recorder {
         let secs = recorder.started.elapsed().as_secs();
         let label = format!("Stop · {:02}:{:02}", secs / 60, secs % 60);
-        if theme::console_button(ui, &label, pal::RED, theme::ConsoleIcon::Record, false)
+        if theme::console_button(ui, &label, pal::RED(), theme::ConsoleIcon::Record, false)
             .on_hover_text(format!("Recording to {}", recorder.path.display()))
             .clicked()
         {
@@ -60,9 +60,9 @@ pub(super) fn button(active: &mut Active, app: &App, ui: &mut Ui) {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
     } else if r.finishing.is_some() || r.saving.is_some() {
         ui.add_enabled_ui(false, |ui| {
-            theme::console_button(ui, "Record", pal::PEACH, theme::ConsoleIcon::Record, false)
+            theme::console_button(ui, "Record", pal::PEACH(), theme::ConsoleIcon::Record, false)
         });
-    } else if theme::console_button(ui, "Record", pal::PEACH, theme::ConsoleIcon::Record, false)
+    } else if theme::console_button(ui, "Record", pal::PEACH(), theme::ConsoleIcon::Record, false)
         .on_hover_text("Record the meeting to a video file")
         .clicked()
     {
@@ -85,16 +85,16 @@ pub(super) fn stop(active: &mut Active, app: &App, ctx: &egui::Context) {
 pub(super) fn poll(active: &mut Active, state: &State, app: &mut App, ctx: &egui::Context) {
     if let Some(mut prefs) = active.recording.choosing.take() {
         let (mut open, mut go) = (true, false);
-        theme::modal("meeting-recording", pal::RED).show(ctx, |ui| {
+        theme::modal("meeting-recording", pal::RED()).show(ctx, |ui| {
             ui.set_width(theme::dialog_width(ctx, 460.0));
-            if theme::window_header(ui, "Record meeting", pal::RED).close {
+            if theme::window_header(ui, "Record meeting", pal::RED()).close {
                 open = false;
             }
             ui.label("Records the large picture (the speaker, a pinned or spotlighted person, or a shared screen) and everyone's voices.");
             ui.add_space(6.0);
             let row = |ui: &mut Ui, label: &str, add: &mut dyn FnMut(&mut Ui)| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.add_sized([110.0, 24.0], egui::Label::new(RichText::new(label).color(pal::TAN)));
+                    ui.add_sized([110.0, 24.0], egui::Label::new(RichText::new(label).color(pal::TAN())));
                     add(ui);
                 });
             };
@@ -118,14 +118,14 @@ pub(super) fn poll(active: &mut Active, state: &State, app: &mut App, ctx: &egui
                 ui.selectable_value(&mut prefs.mkv, true, "MKV");
             });
             row(ui, "Codecs", &mut |ui| {
-                ui.label(RichText::new("H.264 video · Opus sound").color(pal::DIM));
+                ui.label(RichText::new("H.264 video · Opus sound").color(pal::DIM()));
             });
             let s = settings(prefs);
             let per_hour = (s.kbps as f64 + 96.0) * 3600.0 / 8.0 / 1024.0 / 1024.0;
             ui.label(
                 RichText::new(format!("{}×{} at {} fps, about {:.1} GB an hour.", s.width, s.height, s.fps, per_hour))
                     .small()
-                    .color(pal::DIM),
+                    .color(pal::DIM()),
             );
             ui.label(
                 RichText::new(if prefs.mkv {
@@ -134,12 +134,12 @@ pub(super) fn poll(active: &mut Active, state: &State, app: &mut App, ctx: &egui
                     "MP4 plays in VLC, Windows' Media Player, web browsers and mpv; on a Mac use VLC or IINA (QuickTime can't play Opus sound)."
                 })
                 .small()
-                .color(pal::DIM),
+                .color(pal::DIM()),
             );
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                go = theme::pill(ui, "Choose where to save…", pal::RED).clicked();
-                if theme::pill(ui, "Cancel", pal::BLUE).clicked() {
+                go = theme::pill(ui, "Choose where to save…", pal::RED()).clicked();
+                if theme::pill(ui, "Cancel", pal::BLUE()).clicked() {
                     open = false;
                 }
             });
@@ -173,13 +173,13 @@ pub(super) fn poll(active: &mut Active, state: &State, app: &mut App, ctx: &egui
     }
     if let Some(result) = ready(&mut active.recording.finishing) {
         match result {
-            Ok(path) => app.toast(format!("Recording saved: {}", path.display()), pal::GREEN),
-            Err(e) => app.toast(format!("The recording couldn't be finished: {e:#}"), pal::RED),
+            Ok(path) => app.toast(format!("Recording saved: {}", path.display()), pal::GREEN()),
+            Err(e) => app.toast(format!("The recording couldn't be finished: {e:#}"), pal::RED()),
         }
     }
     if let Some(recorder) = &active.recording.recorder {
         if recorder.failed() {
-            app.toast("Recording stopped: the file couldn't be written (disk full or removed?)", pal::RED);
+            app.toast("Recording stopped: the file couldn't be written (disk full or removed?)", pal::RED());
             stop(active, app, ctx);
             return;
         }
@@ -191,7 +191,7 @@ fn start(active: &mut Active, app: &mut App, chosen: anyhow::Result<Option<PathB
     let mut path = match chosen {
         Ok(Some(path)) => path,
         Ok(None) => return,
-        Err(e) => return app.toast(format!("Can't record: {e:#}"), pal::RED),
+        Err(e) => return app.toast(format!("Can't record: {e:#}"), pal::RED()),
     };
     let s = settings(active.recording.prefs);
     if path.extension().is_none() {
@@ -203,9 +203,9 @@ fn start(active: &mut Active, app: &mut App, chosen: anyhow::Result<Option<PathB
             if let Some(sound) = &active.sound {
                 sound.tap(Some(recorder.speakers_input()));
             }
-            app.toast(format!("Recording to {}", path.display()), pal::RED);
+            app.toast(format!("Recording to {}", path.display()), pal::RED());
             active.recording.recorder = Some(recorder);
         }
-        Err(e) => app.toast(format!("Can't record: {e:#}"), pal::RED),
+        Err(e) => app.toast(format!("Can't record: {e:#}"), pal::RED()),
     }
 }

@@ -73,7 +73,7 @@ pub(super) fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     if ui.available_width() < 480.0 {
         ui.add_space(2.0);
         if !label.is_empty() {
-            ui.label(RichText::new(label.to_uppercase()).font(theme::display(16.0)).color(pal::LAVENDER));
+            ui.label(RichText::new(label.to_uppercase()).font(theme::display(16.0)).color(pal::LAVENDER()));
         }
         ui.vertical(add);
         ui.add_space(4.0);
@@ -83,7 +83,7 @@ pub(super) fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
         let label_width = (ui.available_width() * 0.3).clamp(145.0, 180.0);
         ui.allocate_ui(vec2(label_width, 28.0), |ui| {
             ui.set_width(label_width);
-            ui.label(RichText::new(label.to_uppercase()).font(theme::display(16.0)).color(pal::LAVENDER));
+            ui.label(RichText::new(label.to_uppercase()).font(theme::display(16.0)).color(pal::LAVENDER()));
         });
         let width = ui.available_width();
         ui.allocate_ui_with_layout(
@@ -127,7 +127,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
     super::saved::stations_panel(app, ui);
     ui.add_space(14.0);
     let f = &mut app.settings_form;
-    theme::panel(ui, "Device identity", pal::LAVENDER, |ui| {
+    theme::panel(ui, "Device identity", pal::LAVENDER(), |ui| {
         row(ui, "Device name", |ui| {
             text_field(ui, &mut f.device_name, "My Computer", false);
         });
@@ -135,16 +135,16 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
         row(ui, "Unique device detection", |ui| {
             let ready = slipstream_core::config::unique_device_detection_available();
             ui.label(RichText::new(if ready { "Automatic" } else { "Using saved identity" }).small().color(if ready {
-                pal::GREEN
+                pal::GREEN()
             } else {
-                pal::GOLD
+                pal::GOLD()
             }));
         });
     });
     ui.add_space(14.0);
 
-    theme::panel(ui, "Network", pal::BLUE, |ui| {
-        ui.label(RichText::new(network_help).color(pal::DIM));
+    theme::panel(ui, "Network", pal::BLUE(), |ui| {
+        ui.label(RichText::new(network_help).color(pal::DIM()));
         ui.add_space(6.0);
         row(ui, "Server address", |ui| {
             text_field(ui, &mut f.server, "empty = public.slipstreamremote.com", false);
@@ -165,8 +165,8 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                 );
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 let label = if linking { "Connecting…" } else { "Connect" };
-                link_now =
-                    ui.add_enabled(!linking, |ui: &mut egui::Ui| theme::pill(ui, label, pal::BLUE)).clicked() || enter;
+                link_now = ui.add_enabled(!linking, |ui: &mut egui::Ui| theme::pill(ui, label, pal::BLUE())).clicked()
+                    || enter;
             });
         });
         row(ui, "Public backup relay", |ui| {
@@ -176,7 +176,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
     ui.add_space(14.0);
 
     {
-        theme::panel(ui, "Incoming access", pal::ORANGE, |ui| {
+        theme::panel(ui, "Incoming access", pal::ORANGE(), |ui| {
             row(ui, "Accept connections", |ui| {
                 ui.checkbox(&mut f.accept, "Allow others to connect to this device");
             });
@@ -212,7 +212,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                     if f.has_permanent { "•••••••• (set — type to replace)" } else { "not set" },
                     true,
                 );
-                if f.has_permanent && theme::pill(ui, "Remove", pal::RED).clicked() {
+                if f.has_permanent && theme::pill(ui, "Remove", pal::RED()).clicked() {
                     f.has_permanent = false;
                     f.new_permanent.clear();
                 }
@@ -220,8 +220,25 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
             ui.label(
                 RichText::new(if cfg!(target_os="android") {"A saved password still requires Start sharing and Android approval on the phone. It does not bypass screen-sharing consent."}else{"A permanent password lets you reach this device when nobody is at it. Use a long one — it is never stored in plain text."})
                     .small()
-                    .color(pal::DIM),
+                    .color(pal::DIM()),
             );
+            row(ui, "Theme", |ui| {
+                // Takes effect and is saved at once, like the look it is.
+                let settings = app.client.settings();
+                let station = settings.server.station_theme.as_deref().and_then(theme::Theme::from_key);
+                let follows = format!("Station's ({})", station.unwrap_or_default().label());
+                let choices = std::iter::once((String::new(), follows))
+                    .chain(theme::Theme::ALL.into_iter().map(|t| (t.key().to_string(), t.label().to_string())));
+                ui.horizontal_wrapped(|ui| {
+                    for (key, label) in choices {
+                        let chosen = settings.app.theme == key;
+                        let color = if chosen { pal::ORANGE() } else { pal::VIOLET().gamma_multiply(0.75) };
+                        if theme::pill(ui, &label, color).clicked() && !chosen {
+                            app.client.update_settings(|s| s.app.theme = key.clone());
+                        }
+                    }
+                });
+            });
             #[cfg(not(target_os = "android"))]
             row(ui, "Start with system", |ui| {
                 if ui.checkbox(&mut f.autostart, "Launch hidden in the tray when you log in").changed() && f.autostart {
@@ -236,32 +253,32 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
             row(ui, "Screen permission", |ui| {
                 ui.vertical(|ui| {
                     if via_service {
-                        ui.label(RichText::new("Not needed: the Linux service shares the screen").color(pal::GREEN));
+                        ui.label(RichText::new("Not needed: the Linux service shares the screen").color(pal::GREEN()));
                     } else if std::env::var_os("WAYLAND_DISPLAY").is_some() {
                         let busy = app.screen_access.busy();
-                        if busy && theme::pill(ui, "Cancel request", pal::PEACH).clicked() {
+                        if busy && theme::pill(ui, "Cancel request", pal::PEACH()).clicked() {
                             app.screen_access.cancel();
                         }
                         ui.add_enabled_ui(!busy && f.accept && app.incoming.is_empty(), |ui| {
                             ui.horizontal_wrapped(|ui| {
-                                if theme::pill(ui, "Approve now", pal::GREEN).clicked() {
+                                if theme::pill(ui, "Approve now", pal::GREEN()).clicked() {
                                     approve_screen = Some(false);
                                 }
-                                if theme::pill(ui, "Reset / approve again", pal::VIOLET).clicked() {
+                                if theme::pill(ui, "Reset / approve again", pal::VIOLET()).clicked() {
                                     approve_screen = Some(true);
                                 }
                             });
                         });
                         let (text, color) = if busy {
-                            ("Waiting for your desktop's screen-sharing approval…", pal::GOLD)
+                            ("Waiting for your desktop's screen-sharing approval…", pal::GOLD())
                         } else {
                             match &app.screen_access.result {
-                                Some(Ok(true)) => ("Ready · permission saved for future starts", pal::GREEN),
+                                Some(Ok(true)) => ("Ready · permission saved for future starts", pal::GREEN()),
                                 Some(Ok(false)) => {
-                                    ("Ready while running · this desktop did not save permission", pal::GREEN)
+                                    ("Ready while running · this desktop did not save permission", pal::GREEN())
                                 }
-                                Some(Err(error)) => (error.as_str(), pal::RED),
-                                None => ("Approve access before someone connects", pal::DIM),
+                                Some(Err(error)) => (error.as_str(), pal::RED()),
+                                None => ("Approve access before someone connects", pal::DIM()),
                             }
                         };
                         ui.label(RichText::new(text).small().color(color));
@@ -269,16 +286,16 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                         ui.label(
                             RichText::new("Available automatically on X11, including while running in the tray")
                                 .small()
-                                .color(pal::DIM),
+                                .color(pal::DIM()),
                         );
                     }
                 });
             });
             #[cfg(target_os = "linux")]
             if via_service {
-                ui.label(RichText::new("The Linux service provides screen access, including the login screen and a locked session. No screen-sharing approval is needed.").small().color(pal::DIM));
+                ui.label(RichText::new("The Linux service provides screen access, including the login screen and a locked session. No screen-sharing approval is needed.").small().color(pal::DIM()));
             } else if std::env::var_os("WAYLAND_DISPLAY").is_some() {
-                ui.label(RichText::new("Screen access is prepared when Slipstream starts and remains available in the tray. Your desktop decides whether approval survives a restart or reboot.").small().color(pal::DIM));
+                ui.label(RichText::new("Screen access is prepared when Slipstream starts and remains available in the tray. Your desktop decides whether approval survives a restart or reboot.").small().color(pal::DIM()));
             }
             #[cfg(windows)]
             row(ui, "Screen access", |ui| {
@@ -287,20 +304,20 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                 } else {
                     "Available automatically while Slipstream runs, including in the tray. Install the Windows service below for access before sign-in and to administrator prompts."
                 };
-                ui.label(RichText::new(text).small().color(pal::DIM));
+                ui.label(RichText::new(text).small().color(pal::DIM()));
             });
             #[cfg(target_os = "macos")]
             row(ui, "Screen access", |ui| {
-                ui.label(RichText::new("Allow Slipstream in System Settings → Privacy & Security → Screen Recording and Accessibility before connecting. Access stays available while Slipstream runs in the tray.").small().color(pal::DIM));
+                ui.label(RichText::new("Allow Slipstream in System Settings → Privacy & Security → Screen Recording and Accessibility before connecting. Access stays available while Slipstream runs in the tray.").small().color(pal::DIM()));
             });
             #[cfg(windows)]
             row(ui, "Windows service", |ui| {
                 let tip = "Unattended access including UAC prompts, elevated windows and the login screen. Needs administrator rights and an unattended password.";
                 ui.add_enabled_ui(!service_busy, |ui| {
                     if service_busy {
-                        theme::pill(ui, "Working…", pal::BLUE);
+                        theme::pill(ui, "Working…", pal::BLUE());
                     } else if crate::service::is_running() {
-                        if theme::pill(ui, "Apply settings", pal::BLUE)
+                        if theme::pill(ui, "Apply settings", pal::BLUE())
                             .on_hover_text(
                                 "Apply this app's saved station and unattended-access settings to the service",
                             )
@@ -308,32 +325,32 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                         {
                             service_clicked = Some((true, false));
                         }
-                        if theme::pill(ui, "Remove", pal::RED).clicked() {
+                        if theme::pill(ui, "Remove", pal::RED()).clicked() {
                             service_clicked = Some((false, false));
                         }
                     } else if crate::service::installed() {
                         // Installed but not running (stopped, or failed to start).
-                        if theme::pill(ui, "Start", pal::BLUE)
+                        if theme::pill(ui, "Start", pal::BLUE())
                             .on_hover_text("Start the service (reinstalling it if needed)")
                             .clicked()
                         {
                             service_clicked = Some((true, true));
                         }
-                        if theme::pill(ui, "Reinstall", pal::VIOLET)
+                        if theme::pill(ui, "Reinstall", pal::VIOLET())
                             .on_hover_text("Install this version of the service again and start it")
                             .clicked()
                         {
                             service_clicked = Some((true, false));
                         }
-                        if theme::pill(ui, "Remove", pal::RED).clicked() {
+                        if theme::pill(ui, "Remove", pal::RED()).clicked() {
                             service_clicked = Some((false, false));
                         }
-                    } else if theme::pill(ui, "Install", pal::BLUE).on_hover_text(tip).clicked() {
+                    } else if theme::pill(ui, "Install", pal::BLUE()).on_hover_text(tip).clicked() {
                         service_clicked = Some((true, false));
                     }
                 });
                 let status = crate::service::status_text();
-                ui.label(RichText::new(status).color(if status == "Running" { pal::GREEN } else { pal::DIM }));
+                ui.label(RichText::new(status).color(if status == "Running" { pal::GREEN() } else { pal::DIM() }));
                 if crate::service::installed() {
                     let log = crate::service::log_to_show();
                     if ui.link(RichText::new("Service log").small()).on_hover_text(log.display().to_string()).clicked()
@@ -347,9 +364,9 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                 let tip = "Unattended access to whatever is on this computer's screen, including the login screen and a locked session. Needs administrator rights and an unattended password.";
                 ui.add_enabled_ui(!service_busy, |ui| {
                     if service_busy {
-                        theme::pill(ui, "Working…", pal::BLUE);
+                        theme::pill(ui, "Working…", pal::BLUE());
                     } else if crate::service::is_running() {
-                        if theme::pill(ui, "Apply settings", pal::BLUE)
+                        if theme::pill(ui, "Apply settings", pal::BLUE())
                             .on_hover_text(
                                 "Apply this app's saved station and unattended-access settings to the service",
                             )
@@ -357,28 +374,28 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                         {
                             service_clicked = Some((true, false));
                         }
-                        if theme::pill(ui, "Remove", pal::RED).clicked() {
+                        if theme::pill(ui, "Remove", pal::RED()).clicked() {
                             service_clicked = Some((false, false));
                         }
                     } else if crate::service::installed() {
-                        if theme::pill(ui, "Start", pal::BLUE).on_hover_text("Start the service").clicked() {
+                        if theme::pill(ui, "Start", pal::BLUE()).on_hover_text("Start the service").clicked() {
                             service_clicked = Some((true, true));
                         }
-                        if theme::pill(ui, "Reinstall", pal::VIOLET)
+                        if theme::pill(ui, "Reinstall", pal::VIOLET())
                             .on_hover_text("Install this version of the service again and start it")
                             .clicked()
                         {
                             service_clicked = Some((true, false));
                         }
-                        if theme::pill(ui, "Remove", pal::RED).clicked() {
+                        if theme::pill(ui, "Remove", pal::RED()).clicked() {
                             service_clicked = Some((false, false));
                         }
-                    } else if theme::pill(ui, "Install", pal::BLUE).on_hover_text(tip).clicked() {
+                    } else if theme::pill(ui, "Install", pal::BLUE()).on_hover_text(tip).clicked() {
                         service_clicked = Some((true, false));
                     }
                 });
                 let status = crate::service::status_text();
-                ui.label(RichText::new(status).color(if status == "Running" { pal::GREEN } else { pal::DIM }));
+                ui.label(RichText::new(status).color(if status == "Running" { pal::GREEN() } else { pal::DIM() }));
                 if crate::service::installed() {
                     let log = crate::service::log_to_show();
                     if ui.link(RichText::new("Service log").small()).on_hover_text(log.display().to_string()).clicked()
@@ -389,14 +406,14 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
             });
             #[cfg(target_os = "linux")]
             if let Some(why) = crate::service::screen_problem() {
-                ui.label(RichText::new(format!("The service can't show this computer's login screen or a locked session: {why}. While someone is signed in with Slipstream running, their desktop is shared instead.")).small().color(pal::PEACH));
+                ui.label(RichText::new(format!("The service can't show this computer's login screen or a locked session: {why}. While someone is signed in with Slipstream running, their desktop is shared instead.")).small().color(pal::PEACH()));
             }
             #[cfg(target_os = "linux")]
             if via_service {
                 ui.label(
                     RichText::new("The service is this computer's host and keeps its own copy of these settings: after saving, press Apply settings to give it the new ones. While you are signed in, links go through this desktop, with the clipboard and sound; one-time codes, chat on this computer and meeting calls aren't available under the service yet.")
                         .small()
-                        .color(pal::DIM),
+                        .color(pal::DIM()),
                 );
             }
             #[cfg(any(windows, target_os = "linux"))]
@@ -404,7 +421,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                 // Windows' own explanation, to read or paste into a ticket.
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("WHY THE SERVICE ISN'T RUNNING").font(theme::display(14.0)).color(pal::PEACH),
+                        RichText::new("WHY THE SERVICE ISN'T RUNNING").font(theme::display(14.0)).color(pal::PEACH()),
                     );
                     if ui.small_button("Copy").clicked() {
                         ui.ctx().copy_text(why.clone());
@@ -429,7 +446,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                 ui.label(
                     RichText::new("The service keeps its own copy of these settings: after saving, press Update to give it the new ones.")
                         .small()
-                        .color(pal::DIM),
+                        .color(pal::DIM()),
                 );
             }
         });
@@ -444,7 +461,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
         let code = slipstream_core::provision::normalize_code(&app.link_code);
         let station = app.settings_form.server.trim().to_string();
         if station.is_empty() || code.len() != slipstream_core::provision::CODE_LEN {
-            app.toast("Enter the server address above and the 8-character setup code", pal::RED);
+            app.toast("Enter the server address above and the 8-character setup code", pal::RED());
         } else {
             let ctx = ui.ctx().clone();
             app.start_link(&ctx, slipstream_core::provision::StationLink { station, code }, true, false);
@@ -456,7 +473,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
     }
 
     let f = &mut app.settings_form;
-    theme::panel(ui, "Viewing", pal::GOLD, |ui| {
+    theme::panel(ui, "Viewing", pal::GOLD(), |ui| {
         #[cfg(not(target_os = "android"))]
         row(ui, "New links", |ui| {
             egui::ComboBox::from_id_salt("new-link-layout")
@@ -468,7 +485,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
                 });
         });
         #[cfg(not(target_os = "android"))]
-        ui.label(RichText::new("Drag tabs to reorder, drag out for a window, or drop a floating tab back onto the main tab strip. You can also use Pop out / Dock.").small().color(pal::DIM));
+        ui.label(RichText::new("Drag tabs to reorder, drag out for a window, or drop a floating tab back onto the main tab strip. You can also use Pop out / Dock.").small().color(pal::DIM()));
         row(ui, "Max frame rate", |ui| {
             ui.add(egui::Slider::new(&mut f.max_fps, 10..=144).suffix(" fps"));
         });
@@ -489,17 +506,17 @@ pub const ACTIONS_HEIGHT: f32 = 46.0;
 /// Save and Revert stay in view however far the page is scrolled.
 pub fn actions_ui(app: &mut App, ui: &mut Ui) {
     let top = ui.max_rect().top() + 2.0;
-    ui.painter().hline(ui.max_rect().x_range(), top, egui::Stroke::new(1.0, pal::LAVENDER.gamma_multiply(0.4)));
+    ui.painter().hline(ui.max_rect().x_range(), top, egui::Stroke::new(1.0, pal::LAVENDER().gamma_multiply(0.4)));
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if theme::pill_sized(ui, "Save configuration", pal::ORANGE, vec2(200.0, 34.0)).clicked() {
+        if theme::pill_sized(ui, "Save configuration", pal::ORANGE(), vec2(200.0, 34.0)).clicked() {
             save(app);
         }
-        if theme::pill_sized(ui, "Revert", pal::LAVENDER, vec2(100.0, 34.0)).clicked() {
+        if theme::pill_sized(ui, "Revert", pal::LAVENDER(), vec2(100.0, 34.0)).clicked() {
             app.settings_form = SettingsForm::from(&app.client.settings());
         }
         if let Some(e) = &app.settings_form.error {
-            ui.add(egui::Label::new(RichText::new(e).color(pal::RED)).truncate());
+            ui.add(egui::Label::new(RichText::new(e).color(pal::RED())).truncate());
         }
     });
 }
@@ -581,25 +598,25 @@ fn save(app: &mut App) {
         s.app.run_in_tray = run_in_tray;
         s.app.hide_tray_with_service = !service_tray;
     });
-    app.toast("Configuration saved", pal::GREEN);
+    app.toast("Configuration saved", pal::GREEN());
 }
 
 pub fn about_ui(app: &mut App, ui: &mut Ui) {
     let logo = app.logo_texture(ui.ctx());
-    theme::panel(ui, "Slipstream Remote", pal::GOLD, |ui| {
+    theme::panel(ui, "Slipstream Remote", pal::GOLD(), |ui| {
         ui.add(egui::Image::new((logo, vec2(120.0, 120.0))));
         ui.label(
             RichText::new(format!("VERSION {}", slipstream_core::version_string()))
                 .font(theme::display(20.0))
-                .color(pal::TAN),
+                .color(pal::TAN()),
         );
         ui.horizontal(|ui| {
             let checking = app.checking_update();
             let label = if checking { "Checking…" } else { "Check for updates" };
-            if ui.add_enabled(!checking, |ui: &mut egui::Ui| theme::pill(ui, label, pal::GREEN)).clicked() {
+            if ui.add_enabled(!checking, |ui: &mut egui::Ui| theme::pill(ui, label, pal::GREEN())).clicked() {
                 app.check_update_now(ui.ctx());
             }
-            ui.label(RichText::new("Updates come from your station.").small().color(pal::DIM));
+            ui.label(RichText::new("Updates come from your station.").small().color(pal::DIM()));
         });
         // Found one: install it from here (it also shows on the Bridge).
         if app.update.is_some() {
@@ -610,10 +627,10 @@ pub fn about_ui(app: &mut App, ui: &mut Ui) {
         ui.label("Fast, free and open-source remote desktop. No accounts, no subscriptions.");
         ui.label("Every session is end-to-end encrypted; servers only ever see ciphertext.");
         ui.add_space(10.0);
-        ui.label(RichText::new("DEVICE KEY").font(theme::display(15.0)).color(pal::LAVENDER));
-        ui.label(RichText::new(app.client.endpoint_id().to_string()).font(theme::mono(14.0)).color(pal::BLUE));
+        ui.label(RichText::new("DEVICE KEY").font(theme::display(15.0)).color(pal::LAVENDER()));
+        ui.label(RichText::new(app.client.endpoint_id().to_string()).font(theme::mono(14.0)).color(pal::BLUE()));
         ui.add_space(10.0);
-        ui.label(RichText::new("LICENSE").font(theme::display(15.0)).color(pal::LAVENDER));
+        ui.label(RichText::new("LICENSE").font(theme::display(15.0)).color(pal::LAVENDER()));
         ui.label("MIT License. Fonts: Antonio, Barlow Semi Condensed and Share Tech Mono under the SIL Open Font License 1.1.");
         ui.label("Built with iroh, egui, OpenH264 (BSD) and many other open-source crates.");
     });

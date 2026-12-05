@@ -207,7 +207,7 @@ where
     F: std::future::Future<Output = anyhow::Result<String>> + Send + 'static,
 {
     if app.saved.job.is_some() {
-        app.toast("One moment: still talking to the station", pal::GOLD);
+        app.toast("One moment: still talking to the station", pal::GOLD());
         return;
     }
     let (tx, rx) = oneshot::channel();
@@ -238,9 +238,9 @@ pub fn poll(app: &mut App, ctx: &egui::Context) {
         let what = *what;
         app.saved.job = None;
         match result {
-            Ok(msg) if !msg.is_empty() => app.toast(msg, pal::GREEN),
+            Ok(msg) if !msg.is_empty() => app.toast(msg, pal::GREEN()),
             Ok(_) => {}
-            Err(e) => app.toast(format!("{what}: {e}"), pal::RED),
+            Err(e) => app.toast(format!("{what}: {e}"), pal::RED()),
         }
         // Lists changed: look at who's online again soon.
         app.saved.last_presence = None;
@@ -294,23 +294,23 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let t = app.time();
     let accounts = accounts(app);
-    theme::panel(ui, "Saved devices", pal::VIOLET, |ui| {
+    theme::panel(ui, "Saved devices", pal::VIOLET(), |ui| {
         if accounts.is_empty() {
             ui.label(
                 RichText::new(
                     "Sign in to a station to keep a list of devices there, with their passwords if you like. \
                      It follows you to any computer, and works with other organisations' stations too.",
                 )
-                .color(pal::DIM),
+                .color(pal::DIM()),
             );
             ui.add_space(6.0);
-            if theme::pill(ui, "Sign in to a station", pal::VIOLET).clicked() {
+            if theme::pill(ui, "Sign in to a station", pal::VIOLET()).clicked() {
                 app.page = Page::Settings;
             }
             return;
         }
         ui.horizontal(|ui| {
-            if !app.saved.search.is_empty() && theme::pill(ui, "Clear", pal::BLUE).clicked() {
+            if !app.saved.search.is_empty() && theme::pill(ui, "Clear", pal::BLUE()).clicked() {
                 app.saved.search.clear();
             }
             ui.add(
@@ -333,9 +333,9 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
             })
             .sum::<usize>();
         if !filter.trim().is_empty() {
-            ui.label(RichText::new(format!("{found} of {total} devices")).small().color(pal::DIM));
+            ui.label(RichText::new(format!("{found} of {total} devices")).small().color(pal::DIM()));
             if found == 0 {
-                ui.label(RichText::new("No matching devices").color(pal::DIM));
+                ui.label(RichText::new("No matching devices").color(pal::DIM()));
             }
         }
         for (i, a) in accounts.iter().enumerate() {
@@ -344,25 +344,25 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
             }
             let r = AccountRef::of(a);
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(a.label().to_uppercase()).font(theme::display(18.0)).color(pal::LAVENDER));
-                ui.label(RichText::new(format!("· {}", a.user.name)).color(pal::DIM));
+                ui.label(RichText::new(a.label().to_uppercase()).font(theme::display(18.0)).color(pal::LAVENDER()));
+                ui.label(RichText::new(format!("· {}", a.user.name)).color(pal::DIM()));
                 if a.signed_out {
                     ui.label(
                         RichText::new("SIGNED OUT: sign in again under Config → Stations")
                             .font(theme::display(14.0))
-                            .color(pal::RED),
+                            .color(pal::RED()),
                     );
                 }
-                if !a.signed_out && theme::pill(ui, "+ Group", pal::BLUE).clicked() {
+                if !a.signed_out && theme::pill(ui, "+ Group", pal::BLUE()).clicked() {
                     app.saved.group_editor = Some(GroupEditor { account: r.clone(), name: String::new() });
                 }
-                if !a.signed_out && theme::pill(ui, "+ Device", pal::VIOLET).clicked() {
+                if !a.signed_out && theme::pill(ui, "+ Device", pal::VIOLET()).clicked() {
                     open_editor(app, &r, None, false);
                 }
                 if !a.signed_out {
                     let own = own_device(app, a);
                     let button = ui
-                        .add_enabled(own.is_some(), |ui: &mut egui::Ui| theme::pill(ui, "This device", pal::BLUE))
+                        .add_enabled(own.is_some(), |ui: &mut egui::Ui| theme::pill(ui, "This device", pal::BLUE()))
                         .on_hover_text("Fill in this computer's ID and name; choose a group before saving")
                         .on_disabled_hover_text(
                             "This device needs an ID on this station. Its ID is shown in This device above.",
@@ -380,7 +380,8 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
             });
             if a.devices.is_empty() && a.shared.is_empty() && a.groups.is_empty() && a.shared_groups.is_empty() {
                 ui.label(
-                    RichText::new("Nothing saved yet: add a device, or use the star on a recent link.").color(pal::DIM),
+                    RichText::new("Nothing saved yet: add a device, or use the star on a recent link.")
+                        .color(pal::DIM()),
                 );
             }
             grouped_devices(app, ui, &ctx, &r, a, &a.devices, false, t);
@@ -389,7 +390,7 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                 ui.label(
                     RichText::new(format!("SHARED BY {}", a.label().to_uppercase()))
                         .font(theme::display(14.0))
-                        .color(pal::GOLD),
+                        .color(pal::GOLD()),
                 );
                 grouped_devices(app, ui, &ctx, &r, a, &a.shared, true, t);
             }
@@ -468,9 +469,9 @@ fn grouped_devices(
             devices.len()
         );
         egui::CollapsingHeader::new(RichText::new(title).font(theme::display_bold(17.0)).color(if shared {
-            pal::GOLD
+            pal::GOLD()
         } else {
-            pal::LAVENDER
+            pal::LAVENDER()
         }))
         .id_salt(("saved-group", &account.server, &account.user.username, shared, &group))
         .default_open(true)
@@ -494,7 +495,7 @@ fn grouped_devices(
                 });
             }
             if devices.is_empty() {
-                ui.label(RichText::new("No devices yet").color(pal::DIM));
+                ui.label(RichText::new("No devices yet").color(pal::DIM()));
             }
             for device in devices {
                 device_row(app, ui, ctx, r, account, device, shared, t);
@@ -547,9 +548,9 @@ fn device_row(
 ) {
     let presence = app.saved.presence.lock().unwrap().get(&(r.clone(), d.id)).cloned();
     let (color, tip) = match presence {
-        Some(Presence::Online) => (pal::GREEN, "online"),
-        Some(Presence::Offline) => (pal::DIM, "offline"),
-        _ => (pal::GOLD, "checking…"),
+        Some(Presence::Online) => (pal::GREEN(), "online"),
+        Some(Presence::Offline) => (pal::DIM(), "offline"),
+        _ => (pal::GOLD(), "checking…"),
     };
     let name = if d.name.is_empty() { d.id.to_string() } else { d.name.clone() };
     let chat_live = app.chats.live(r, d.id);
@@ -560,18 +561,18 @@ fn device_row(
             let (rect, _) = ui.allocate_exact_size(vec2(20.0, 21.0), Sense::hover());
             theme::lamp(ui.painter(), rect.center(), color, t);
             ui.add(
-                egui::Label::new(RichText::new(name.to_uppercase()).font(theme::display(18.0)).color(pal::TAN))
+                egui::Label::new(RichText::new(name.to_uppercase()).font(theme::display(18.0)).color(pal::TAN()))
                     .truncate(),
             )
             .on_hover_text(format!("{name} · {tip}"));
         });
         ui.horizontal(|ui| {
-            ui.label(RichText::new(d.id.to_string()).font(theme::mono(13.0)).color(pal::BLUE));
+            ui.label(RichText::new(d.id.to_string()).font(theme::mono(13.0)).color(pal::BLUE()));
             if saved_password {
-                ui.label(RichText::new("PASSWORD SAVED").font(theme::display(12.0)).color(pal::GOLD));
+                ui.label(RichText::new("PASSWORD SAVED").font(theme::display(12.0)).color(pal::GOLD()));
             }
             if !d.notes.is_empty() {
-                ui.add(egui::Label::new(RichText::new(&d.notes).small().color(pal::DIM)).truncate())
+                ui.add(egui::Label::new(RichText::new(&d.notes).small().color(pal::DIM())).truncate())
                     .on_hover_text(&d.notes);
             }
         });
@@ -585,16 +586,16 @@ fn device_row(
         let mut buttons: Vec<(&str, egui::Color32, bool, RowAction)> = vec![
             (
                 "Connect",
-                pal::ORANGE,
+                pal::ORANGE(),
                 (app.attempt.is_none() || chat_live.is_some()) && !a.signed_out,
                 RowAction::Connect,
             ),
-            (if unread { "Chat ◆" } else { "Chat" }, pal::BLUE, !a.signed_out, RowAction::Chat),
-            ("Meeting", pal::GREEN, !a.signed_out, RowAction::Meeting),
-            (if console { "Manage ◆" } else { "Manage" }, pal::PEACH, !a.signed_out, RowAction::Manage),
+            (if unread { "Chat ◆" } else { "Chat" }, pal::BLUE(), !a.signed_out, RowAction::Chat),
+            ("Meeting", pal::GREEN(), !a.signed_out, RowAction::Meeting),
+            (if console { "Manage ◆" } else { "Manage" }, pal::PEACH(), !a.signed_out, RowAction::Manage),
             // Everyone may edit their own saved password for a shared
             // device; only admins change its details.
-            ("Edit", pal::LAVENDER, !a.signed_out, RowAction::Edit),
+            ("Edit", pal::LAVENDER(), !a.signed_out, RowAction::Edit),
         ];
         if right_to_left {
             buttons.reverse();
@@ -672,7 +673,7 @@ pub(super) fn connect(app: &mut App, ctx: &egui::Context, r: &AccountRef, d: &Sa
             return;
         }
         Ok(None) => {}
-        Err(e) => app.toast(format!("{e:#}"), pal::RED),
+        Err(e) => app.toast(format!("{e:#}"), pal::RED()),
     }
     let name = if d.name.is_empty() { d.id.to_string() } else { d.name.clone() };
     ask_password(app, r, d.id, &name, Purpose::Connect, None);
@@ -761,7 +762,7 @@ pub fn save_recent(app: &mut App, recent: &slipstream_core::config::RecentConnec
     let (id, name) = (recent.id, recent.name.as_str());
     let station = recent.station.clone().or(app.client.station_settings().url).unwrap_or_default();
     let Some(a) = accounts(app).iter().find(|a| !a.signed_out && a.is_station(&station)).cloned() else {
-        app.toast("Sign in to this device’s station first (Config → Stations) to save it", pal::VIOLET);
+        app.toast("Sign in to this device’s station first (Config → Stations) to save it", pal::VIOLET());
         return;
     };
     let draft = SavedDevice {
@@ -828,13 +829,13 @@ fn manage_section(ui: &mut Ui, e: &mut Editor, account: &StationAccount) {
     use slipstream_core::account::ControllerKind;
     ui.add_space(8.0);
     let id = "saved-editor-manage";
-    egui::CollapsingHeader::new(RichText::new("REMOTE MANAGEMENT").font(theme::display(15.0)).color(pal::PEACH))
+    egui::CollapsingHeader::new(RichText::new("REMOTE MANAGEMENT").font(theme::display(15.0)).color(pal::PEACH()))
         .id_salt(id).open(e.manage.open.then_some(true)).show(ui, |ui| {
         e.manage.open = false;
         ui.label(RichText::new("Reach this computer when its own system can't help: wake it, and reach its management \
             controller (a server's BMC, Intel vPro) for power and a console that works in the BIOS. A gateway is another \
             of your Slipstream computers on the same network that stays on; it needs its password saved, Port forwarding \
-            allowed and, for waking, Wake-on-LAN allowed.").small().color(pal::DIM));
+            allowed and, for waking, Wake-on-LAN allowed.").small().color(pal::DIM()));
         ui.add_space(4.0);
         let own: Option<DeviceId> = e.id.parse().ok();
         let mut candidates: Vec<(DeviceId, String)> = account.devices.iter().chain(&account.shared)
@@ -848,7 +849,7 @@ fn manage_section(ui: &mut Ui, e: &mut Editor, account: &StationAccount) {
             Some(g) => candidates.iter().find(|(id, _)| *id == g).map(|(id, name)| format!("{name} · {id}")).unwrap_or_else(|| g.to_string()),
         };
         egui::Grid::new("saved-editor-manage-grid").num_columns(2).spacing([12.0, 10.0]).show(ui, |ui| {
-            ui.label(RichText::new("GATEWAY").font(theme::display(15.0)).color(pal::LAVENDER));
+            ui.label(RichText::new("GATEWAY").font(theme::display(15.0)).color(pal::LAVENDER()));
             egui::ComboBox::from_id_salt("saved-editor-gateway").width(280.0).selected_text(label(e.manage.gateway)).show_ui(ui, |ui| {
                 theme::console_menu_style(ui.style_mut());
                 ui.selectable_value(&mut e.manage.gateway, None, "None");
@@ -857,10 +858,10 @@ fn manage_section(ui: &mut Ui, e: &mut Editor, account: &StationAccount) {
                 }
             });
             ui.end_row();
-            ui.label(RichText::new("WAKE MAC").font(theme::display(15.0)).color(pal::LAVENDER));
+            ui.label(RichText::new("WAKE MAC").font(theme::display(15.0)).color(pal::LAVENDER()));
             field(ui, &mut e.manage.wake_mac, "00:11:22:33:44:55 (its network adapter)", false, 280.0);
             ui.end_row();
-            ui.label(RichText::new("CONTROLLER").font(theme::display(15.0)).color(pal::LAVENDER));
+            ui.label(RichText::new("CONTROLLER").font(theme::display(15.0)).color(pal::LAVENDER()));
             egui::ComboBox::from_id_salt("saved-editor-controller").width(280.0)
                 .selected_text(e.manage.kind.map(ControllerKind::label).unwrap_or("None")).show_ui(ui, |ui| {
                     theme::console_menu_style(ui.style_mut());
@@ -871,16 +872,16 @@ fn manage_section(ui: &mut Ui, e: &mut Editor, account: &StationAccount) {
                 });
             ui.end_row();
             if e.manage.kind.is_some() {
-                ui.label(RichText::new("ADDRESS").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("ADDRESS").font(theme::display(15.0)).color(pal::LAVENDER()));
                 field(ui, &mut e.manage.address, "10.0.0.20, or https://10.0.0.20:8443", false, 280.0);
                 ui.end_row();
-                ui.label(RichText::new("USERNAME").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("USERNAME").font(theme::display(15.0)).color(pal::LAVENDER()));
                 field(ui, &mut e.manage.username, "ADMIN", false, 280.0);
                 ui.end_row();
-                ui.label(RichText::new("PASSWORD").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("PASSWORD").font(theme::display(15.0)).color(pal::LAVENDER()));
                 ui.vertical(|ui| {
                     if e.manage.sealed.is_some() && !e.manage.forget_password {
-                        ui.label(RichText::new("🔑 Saved. Type a new one to replace it.").color(pal::GOLD));
+                        ui.label(RichText::new("🔑 Saved. Type a new one to replace it.").color(pal::GOLD()));
                     }
                     if !e.manage.forget_password {
                         field(ui, &mut e.manage.password, "the controller's password", true, 280.0);
@@ -888,7 +889,7 @@ fn manage_section(ui: &mut Ui, e: &mut Editor, account: &StationAccount) {
                     if e.manage.sealed.is_some() {
                         ui.checkbox(&mut e.manage.forget_password, "Forget the saved controller password");
                     }
-                    ui.label(RichText::new("Addresses are as seen from the gateway. Encrypted like device passwords.").small().color(pal::DIM));
+                    ui.label(RichText::new("Addresses are as seen from the gateway. Encrypted like device passwords.").small().color(pal::DIM()));
                 });
                 ui.end_row();
             }
@@ -914,11 +915,11 @@ fn group_field(ui: &mut Ui, value: &mut String, groups: BTreeSet<&str>) {
     let response = ui
         .interact(cap, ui.make_persistent_id("group-choices"), Sense::click())
         .on_hover_text("Choose a group, or type a new name");
-    let color = if response.hovered() { pal::TAN } else { pal::ORANGE };
+    let color = if response.hovered() { pal::TAN() } else { pal::ORANGE() };
     ui.painter().rect_filled(cap, egui::CornerRadius { ne: 4, se: 4, ..Default::default() }, color);
     let center = cap.center();
-    ui.painter().line_segment([center + vec2(-5.0, -2.0), center + vec2(0.0, 3.0)], egui::Stroke::new(2.0, pal::BG));
-    ui.painter().line_segment([center + vec2(0.0, 3.0), center + vec2(5.0, -2.0)], egui::Stroke::new(2.0, pal::BG));
+    ui.painter().line_segment([center + vec2(-5.0, -2.0), center + vec2(0.0, 3.0)], egui::Stroke::new(2.0, pal::BG()));
+    ui.painter().line_segment([center + vec2(0.0, 3.0), center + vec2(5.0, -2.0)], egui::Stroke::new(2.0, pal::BG()));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Choose group"));
     theme::console_menu(&response).anchor(rect).width(rect.width()).show(|ui| {
         ui.set_min_width((rect.width() - 12.0).max(120.0));
@@ -953,24 +954,24 @@ fn group_window(app: &mut App, ctx: &egui::Context) {
     let Some(mut editor) = app.saved.group_editor.take() else { return };
     let mut open = true;
     let mut save = false;
-    theme::window("new-device-group", pal::BLUE)
+    theme::window("new-device-group", pal::BLUE())
         .collapsible(false)
         .resizable(false)
         .default_width(330.0)
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .show(ctx, |ui| {
-            let chrome = theme::window_header(ui, "New group", pal::BLUE);
+            let chrome = theme::window_header(ui, "New group", pal::BLUE());
             if chrome.close {
                 open = false;
             }
             ui.label(
                 RichText::new("Saved on your technician account, available on your other computers.")
                     .small()
-                    .color(pal::DIM),
+                    .color(pal::DIM()),
             );
             let input = field(ui, &mut editor.name, "Group name", false, 280.0);
             let valid = !editor.name.trim().is_empty() && app.saved.job.is_none();
-            save = ui.add_enabled(valid, |ui: &mut egui::Ui| theme::pill(ui, "Create group", pal::GREEN)).clicked()
+            save = ui.add_enabled(valid, |ui: &mut egui::Ui| theme::pill(ui, "Create group", pal::GREEN())).clicked()
                 || (valid && input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
             chrome.footer(ui);
         });
@@ -992,14 +993,14 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
     let mut open = true;
     let (mut save, mut delete) = (false, false);
     let title = if e.original.is_some() { "Edit device" } else { "Save a device" };
-    theme::window("saved-editor", pal::VIOLET)
+    theme::window("saved-editor", pal::VIOLET())
         .id(egui::Id::unique("saved-editor"))
         .collapsible(false)
         .resizable(false)
         .default_width(460.0)
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .show(ctx, |ui| {
-            let chrome = theme::window_header(ui, title, pal::VIOLET);
+            let chrome = theme::window_header(ui, title, pal::VIOLET());
             if chrome.close {
                 open = false;
             }
@@ -1007,7 +1008,7 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
                 .max_height((ctx.content_rect().height() - 190.0).max(120.0))
                 .show(ui, |ui| {
             egui::Grid::new("saved-editor-grid").num_columns(2).spacing([12.0, 14.0]).show(ui, |ui| {
-                ui.label(RichText::new("STATION").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("STATION").font(theme::display(15.0)).color(pal::LAVENDER()));
                 if e.original.is_none() && all.iter().filter(|a| !a.signed_out).count() > 1 {
                     egui::ComboBox::from_id_salt("saved-editor-station").selected_text(account.label()).show_ui(ui, |ui| {
                         theme::console_menu_style(ui.style_mut());
@@ -1023,19 +1024,19 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
                 }
                 ui.end_row();
                 let editable = !e.locked;
-                ui.label(RichText::new("ID").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("ID").font(theme::display(15.0)).color(pal::LAVENDER()));
                 ui.add_enabled_ui(editable, |ui| field(ui, &mut e.id, "482 913 077", false, 200.0));
                 ui.end_row();
-                ui.label(RichText::new("NAME").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("NAME").font(theme::display(15.0)).color(pal::LAVENDER()));
                 ui.add_enabled_ui(editable, |ui| field(ui, &mut e.name, "Front desk PC", false, 280.0));
                 ui.end_row();
-                ui.label(RichText::new("GROUP").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("GROUP").font(theme::display(15.0)).color(pal::LAVENDER()));
                 let groups: BTreeSet<_> = account.devices.iter().chain(&account.shared)
                     .map(|d|d.group.as_str()).chain(account.groups.iter().chain(&account.shared_groups).map(String::as_str))
                     .filter(|g|!g.is_empty()).collect();
                 ui.add_enabled_ui(editable, |ui| group_field(ui,&mut e.group,groups));
                 ui.end_row();
-                ui.label(RichText::new("NOTES").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("NOTES").font(theme::display(15.0)).color(pal::LAVENDER()));
                 // Keep the text editor out of the grid layout: a frame that
                 // inherits its cached row height cannot shrink after deleting lines.
                 ui.vertical(|ui| {
@@ -1043,10 +1044,10 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
                         .desired_rows(1).char_limit(500).desired_width(280.0));
                 });
                 ui.end_row();
-                ui.label(RichText::new(if e.shared { "YOUR PASSWORD" } else { "PASSWORD" }).font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new(if e.shared { "YOUR PASSWORD" } else { "PASSWORD" }).font(theme::display(15.0)).color(pal::LAVENDER()));
                 ui.vertical(|ui| {
                     if e.had_password && !e.forget_password {
-                        ui.label(RichText::new("🔑 Saved. Type a new one to replace it.").color(pal::GOLD));
+                        ui.label(RichText::new("🔑 Saved. Type a new one to replace it.").color(pal::GOLD()));
                     }
                     if !e.forget_password {
                         field(ui, &mut e.password, "its unattended password (optional)", true, 280.0);
@@ -1059,12 +1060,12 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
                     } else {
                         "Kept on the station encrypted: only your sign-in can open it."
                     };
-                    ui.label(RichText::new(note).small().color(pal::DIM));
+                    ui.label(RichText::new(note).small().color(pal::DIM()));
                 });
                 ui.end_row();
                 if e.locked {
                     ui.label("");
-                    ui.label(RichText::new("A station admin manages this shared device's name, group and notes.").small().color(pal::DIM));
+                    ui.label(RichText::new("A station admin manages this shared device's name, group and notes.").small().color(pal::DIM()));
                     ui.end_row();
                 }
                 if account.user.admin {
@@ -1073,7 +1074,7 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
                         ui.checkbox(&mut e.shared, "Save in station list (visibility assigned in station admin)");
                         ui.label(
                             RichText::new("Shown in the lists of technicians it's assigned to. Each technician's \
-                                           password for it stays in their own list.").small().color(pal::DIM),
+                                           password for it stays in their own list.").small().color(pal::DIM()),
                         );
                     });
                     ui.end_row();
@@ -1083,9 +1084,9 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                save = theme::pill(ui, "Save", pal::GREEN).clicked();
+                save = theme::pill(ui, "Save", pal::GREEN()).clicked();
                 if e.original.is_some() && !e.locked {
-                    delete = theme::pill(ui, "Remove", pal::RED).clicked();
+                    delete = theme::pill(ui, "Remove", pal::RED()).clicked();
                 }
             });
             chrome.footer(ui);
@@ -1093,7 +1094,7 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
     // Only one station call at a time: keep the editor (and what was typed
     // in it) open rather than closing it on an unsaved change.
     if (save || delete) && app.saved.job.is_some() {
-        app.toast("One moment: still talking to the station", pal::GOLD);
+        app.toast("One moment: still talking to the station", pal::GOLD());
         app.saved.editor = Some(e);
         return;
     }
@@ -1101,7 +1102,7 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
         let id: DeviceId = match e.id.parse() {
             Ok(id) => id,
             Err(err) => {
-                app.toast(format!("{err}"), pal::RED);
+                app.toast(format!("{err}"), pal::RED());
                 app.saved.editor = Some(e);
                 return;
             }
@@ -1109,7 +1110,7 @@ fn editor_window(app: &mut App, ctx: &egui::Context) {
         let management = match e.manage.build(&app.client, &e.account, id, e.original.map(|(old, _)| old)) {
             Ok(m) => m,
             Err(err) => {
-                app.toast(format!("{err:#}"), pal::RED);
+                app.toast(format!("{err:#}"), pal::RED());
                 app.saved.editor = Some(e);
                 return;
             }
@@ -1193,21 +1194,21 @@ fn prompt_window(app: &mut App, ctx: &egui::Context) {
         Purpose::Connect => format!("Connect to {}", p.name),
         Purpose::Chat => format!("Chat with {}", p.name),
     };
-    theme::window("saved-prompt", pal::ORANGE)
+    theme::window("saved-prompt", pal::ORANGE())
         .id(egui::Id::unique("saved-prompt"))
         .collapsible(false)
         .resizable(false)
         .default_width(380.0)
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .show(ctx, |ui| {
-            let chrome = theme::window_header(ui, &title, pal::ORANGE);
+            let chrome = theme::window_header(ui, &title, pal::ORANGE());
             if chrome.close {
                 open = false;
             }
             if let Some(note) = &p.note {
-                ui.label(RichText::new(note).color(pal::GOLD));
+                ui.label(RichText::new(note).color(pal::GOLD()));
             }
-            ui.label(RichText::new(format!("{} · its one-time or unattended password", p.id)).color(pal::DIM));
+            ui.label(RichText::new(format!("{} · its one-time or unattended password", p.id)).color(pal::DIM()));
             let r = field(ui, &mut p.password, "password", true, 300.0);
             if !std::mem::replace(&mut p.focused, true) {
                 r.request_focus();
@@ -1218,12 +1219,12 @@ fn prompt_window(app: &mut App, ctx: &egui::Context) {
                 ui.label(
                     RichText::new("Opens a chat only: their screen isn't shared until you press Connect.")
                         .small()
-                        .color(pal::DIM),
+                        .color(pal::DIM()),
                 );
             }
             ui.add_space(6.0);
-            go |=
-                theme::pill(ui, if p.purpose == Purpose::Chat { "Open chat" } else { "Engage" }, pal::ORANGE).clicked();
+            go |= theme::pill(ui, if p.purpose == Purpose::Chat { "Open chat" } else { "Engage" }, pal::ORANGE())
+                .clicked();
             chrome.footer(ui);
         });
     if go && !p.password.is_empty() {
@@ -1264,36 +1265,36 @@ pub fn stations_panel(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let accounts = accounts(app);
     let mut sign_out = None;
-    theme::panel(ui, "Stations", pal::VIOLET, |ui| {
+    theme::panel(ui, "Stations", pal::VIOLET(), |ui| {
         ui.label(
             RichText::new(
                 "Sign in as a technician to reach a station's devices and keep your list of them there: this app's \
                  own station or any other (your station admin sets up your username). You can be signed in to \
                  several at once.",
             )
-            .color(pal::DIM),
+            .color(pal::DIM()),
         );
         ui.add_space(6.0);
         for a in accounts.iter() {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(a.label().to_uppercase()).font(theme::display(17.0)).color(pal::LAVENDER));
-                ui.label(RichText::new(&a.server).font(theme::mono(14.0)).color(pal::BLUE));
+                ui.label(RichText::new(a.label().to_uppercase()).font(theme::display(17.0)).color(pal::LAVENDER()));
+                ui.label(RichText::new(&a.server).font(theme::mono(14.0)).color(pal::BLUE()));
                 let who = format!("{}{}", a.user.name, if a.user.admin { " · station admin" } else { "" });
-                ui.label(RichText::new(who).color(pal::DIM));
+                ui.label(RichText::new(who).color(pal::DIM()));
                 if a.signed_out {
-                    ui.label(RichText::new("SIGNED OUT").font(theme::display(14.0)).color(pal::RED));
+                    ui.label(RichText::new("SIGNED OUT").font(theme::display(14.0)).color(pal::RED()));
                 }
-                if theme::pill_sized(ui, "Sign out", pal::LAVENDER, vec2(84.0, 26.0)).clicked() {
+                if theme::pill_sized(ui, "Sign out", pal::LAVENDER(), vec2(84.0, 26.0)).clicked() {
                     sign_out = Some(AccountRef::of(a));
                 }
-                if a.signed_out && theme::pill_sized(ui, "Sign in again", pal::VIOLET, vec2(110.0, 26.0)).clicked() {
+                if a.signed_out && theme::pill_sized(ui, "Sign in again", pal::VIOLET(), vec2(110.0, 26.0)).clicked() {
                     app.saved.station = a.server.clone();
                     app.saved.username = a.user.username.clone();
                 }
             });
         }
         ui.add_space(6.0);
-        ui.label(RichText::new("SIGN IN TO A STATION").font(theme::display(15.0)).color(pal::VIOLET));
+        ui.label(RichText::new("SIGN IN TO A STATION").font(theme::display(15.0)).color(pal::VIOLET()));
         let busy = app.saved.job.is_some();
         let label = if busy { "Signing in…" } else { "Sign in" };
         let own = app.client.station_settings().url.unwrap_or_default();
@@ -1312,7 +1313,7 @@ pub fn stations_panel(app: &mut App, ui: &mut Ui) {
         });
         super::settings::row(ui, "", |ui| {
             go |= ui
-                .add_enabled(!busy, |ui: &mut egui::Ui| theme::pill_sized(ui, label, pal::VIOLET, vec2(110.0, 30.0)))
+                .add_enabled(!busy, |ui: &mut egui::Ui| theme::pill_sized(ui, label, pal::VIOLET(), vec2(110.0, 30.0)))
                 .clicked();
         });
         if go {
@@ -1323,7 +1324,7 @@ pub fn stations_panel(app: &mut App, ui: &mut Ui) {
                 .unwrap_or_default();
             let (user, pw) = (app.saved.username.trim().to_string(), std::mem::take(&mut app.saved.password));
             if station.is_empty() || user.is_empty() || pw.is_empty() {
-                app.toast("Enter the station address, your username and password", pal::RED);
+                app.toast("Enter the station address, your username and password", pal::RED());
             } else {
                 let client = app.client.clone();
                 app.saved.last_presence = None;

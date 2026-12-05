@@ -1207,6 +1207,25 @@ Android already uses the shared egui interface, with phone layouts, touch
 controls and a Java activity for keyboard/insets and sharing consent. Desktop
 tool layouts and viewer keyboard behavior still need phone-specific work.
 
+### Themes
+
+`gui/theme.rs` holds the app's look. `Theme` (LCARS, Wasteland) is one
+global; `pal::ORANGE()` and the rest return the colour that plays that part
+in the theme in use (the names are LCARS's), and `pal::shade(r, g, b)`
+gives a fixed LCARS dark or grey the theme's hue at the same lightness.
+`install` sets fonts and styles for the theme: the font families keep
+their names and a theme chooses the faces (Wasteland: VT323 for the
+display families, Share Tech Mono for text). What LCARS draws round,
+Wasteland squares after the fact: an end-of-pass callback
+(`finish_frame`, every window) clamps the corner radius of every rectangle
+painted that frame, so no drawing code needs to know, and lays the glass
+(scanlines: one mesh, a repeating three-pixel texture) over the window,
+unless a remote screen was drawn in it (`clear_glass`). The theme is
+`AppSettings::theme`, or when that's empty the station's, which its
+`hello` carries (`theme`, kept in `ServerSettings::station_theme`); `App`
+re-resolves it whenever the settings revision changes. Stations name
+their themes in `SLIP_THEMES`; an unknown name is LCARS.
+
 ### Desktop session frame
 
 The title strip and remote controls use connected LCARS color segments.

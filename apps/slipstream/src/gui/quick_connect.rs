@@ -37,9 +37,9 @@ pub(super) fn window(app: &mut App, ctx: &egui::Context) {
     let settings = app.client.settings();
     let mut choice = None;
     let mut refresh = false;
-    let result = theme::modal("new-link-picker", pal::GREEN).show(ctx, |ui| {
+    let result = theme::modal("new-link-picker", pal::GREEN()).show(ctx, |ui| {
         ui.set_width(theme::dialog_width(ctx, 550.0));
-        let chrome = theme::window_header(ui, "New link", pal::GREEN);
+        let chrome = theme::window_header(ui, "New link", pal::GREEN());
         if chrome.close {
             picker.open = false;
         }
@@ -66,9 +66,9 @@ pub(super) fn window(app: &mut App, ctx: &egui::Context) {
                 for account in &settings.accounts {
                     let r = AccountRef::of(account);
                     ui.push_id((&account.server, &account.user.username), |ui| {
-                        theme::header(ui, &account.label(), pal::LAVENDER);
-                        ui.label(RichText::new(&account.user.name).small().color(pal::DIM));
-                        if account.signed_out && theme::pill(ui, "Sign in again", pal::ORANGE).clicked() {
+                        theme::header(ui, &account.label(), pal::LAVENDER());
+                        ui.label(RichText::new(&account.user.name).small().color(pal::DIM()));
+                        if account.signed_out && theme::pill(ui, "Sign in again", pal::ORANGE()).clicked() {
                             choice = Some(Choice::Stations);
                         }
                         for (devices, empty, shared) in [
@@ -79,7 +79,7 @@ pub(super) fn window(app: &mut App, ctx: &egui::Context) {
                             if groups.is_empty() {
                                 continue;
                             }
-                            let color = if shared { pal::GOLD } else { pal::BLUE };
+                            let color = if shared { pal::GOLD() } else { pal::BLUE() };
                             ui.label(
                                 RichText::new(if shared { "SHARED SYSTEMS" } else { "MY SYSTEMS" })
                                     .font(theme::display(14.0))
@@ -97,13 +97,15 @@ pub(super) fn window(app: &mut App, ctx: &egui::Context) {
                                 .open((!filter.trim().is_empty()).then_some(true))
                                 .show(ui, |ui| {
                                     if devices.is_empty() {
-                                        ui.label(RichText::new("No systems in this group yet").small().color(pal::DIM));
+                                        ui.label(
+                                            RichText::new("No systems in this group yet").small().color(pal::DIM()),
+                                        );
                                     }
                                     for device in devices {
                                         let (lamp, status) = match saved::presence(app, &r, device.id) {
-                                            Some(Presence::Online) => (pal::GREEN, "Online"),
-                                            Some(Presence::Offline) => (pal::DIM, "Offline"),
-                                            _ => (pal::GOLD, "Checking availability"),
+                                            Some(Presence::Online) => (pal::GREEN(), "Online"),
+                                            Some(Presence::Offline) => (pal::DIM(), "Offline"),
+                                            _ => (pal::GOLD(), "Checking availability"),
                                         };
                                         let detail = if account
                                             .devices
@@ -149,14 +151,14 @@ pub(super) fn window(app: &mut App, ctx: &egui::Context) {
                             ui.label(
                                 RichText::new("No saved systems. Add devices and groups on Bridge.")
                                     .small()
-                                    .color(pal::DIM),
+                                    .color(pal::DIM()),
                             );
                         }
                         ui.add_space(8.0);
                     });
                 }
                 egui::CollapsingHeader::new(
-                    RichText::new("RECENT LINKS").font(theme::display_bold(18.0)).color(pal::BLUE),
+                    RichText::new("RECENT LINKS").font(theme::display_bold(18.0)).color(pal::BLUE()),
                 )
                 .id_salt("quick-link-recents")
                 .default_open(settings.accounts.is_empty())
@@ -169,7 +171,7 @@ pub(super) fn window(app: &mut App, ctx: &egui::Context) {
                         }
                         count += 1;
                         ui.push_id((station, recent.id), |ui| {
-                            if link_row(ui, &recent.name, recent.id, &recent.os, pal::BLUE, app.attempt.is_none())
+                            if link_row(ui, &recent.name, recent.id, &recent.os, pal::BLUE(), app.attempt.is_none())
                                 .on_hover_text(station)
                                 .clicked()
                             {
@@ -178,79 +180,77 @@ pub(super) fn window(app: &mut App, ctx: &egui::Context) {
                         });
                     }
                     if count == 0 {
-                        ui.label(RichText::new("No matching recent links").color(pal::DIM));
+                        ui.label(RichText::new("No matching recent links").color(pal::DIM()));
                     }
                 });
             });
         ui.add_space(6.0);
-        let manual =
-            egui::CollapsingHeader::new(RichText::new("LINK BY ID").font(theme::display_bold(17.0)).color(pal::ORANGE))
-                .id_salt("quick-link-manual")
-                .open(std::mem::take(&mut picker.reveal_manual).then_some(true))
-                .show(ui, |ui| {
-                    egui::ComboBox::from_id_salt("quick-link-station")
-                        .width(ui.available_width())
-                        .truncate()
-                        .selected_text(match &picker.via {
-                            StationRef::Public => "Slipstream Public".into(),
-                            StationRef::Primary => {
-                                if app.client.has_custom_station() {
-                                    "My station".into()
-                                } else {
-                                    "Slipstream Public".into()
-                                }
-                            }
-                            StationRef::Account(r) => settings
-                                .accounts
-                                .iter()
-                                .find(|a| AccountRef::of(a) == *r)
-                                .map(|a| a.label())
-                                .unwrap_or_else(|| "Signed out".into()),
-                        })
-                        .show_ui(ui, |ui| {
-                            theme::console_menu_style(ui.style_mut());
-                            ui.selectable_value(
-                                &mut picker.via,
-                                StationRef::Primary,
-                                if app.client.has_custom_station() { "My station" } else { "Slipstream Public" },
-                            );
-                            if app.client.has_custom_station() {
-                                ui.selectable_value(&mut picker.via, StationRef::Public, "Slipstream Public");
-                            }
-                            for account in settings.accounts.iter().filter(|a| !a.signed_out) {
-                                ui.selectable_value(
-                                    &mut picker.via,
-                                    StationRef::Account(AccountRef::of(account)),
-                                    format!("{} · {}", account.label(), account.user.name),
-                                );
-                            }
-                        });
-                    ui.horizontal_wrapped(|ui| {
-                        let width = ((ui.available_width() - 88.0) / 2.0).clamp(90.0, 220.0);
-                        ui.add(theme::text_input(&mut picker.id).hint_text("Partner ID").desired_width(width));
-                        let password = ui.add(
-                            theme::text_input(&mut picker.password)
-                                .password(true)
-                                .hint_text("Password")
-                                .desired_width(width),
-                        );
-                        let ready = app.attempt.is_none()
-                            && picker.id.parse::<DeviceId>().is_ok()
-                            && !picker.password.trim().is_empty();
-                        if ui.add_enabled_ui(ready, |ui| theme::pill(ui, "Link", pal::ORANGE)).inner.clicked()
-                            || (ready && password.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-                        {
-                            choice = Some(Choice::Connect);
+        let manual = egui::CollapsingHeader::new(
+            RichText::new("LINK BY ID").font(theme::display_bold(17.0)).color(pal::ORANGE()),
+        )
+        .id_salt("quick-link-manual")
+        .open(std::mem::take(&mut picker.reveal_manual).then_some(true))
+        .show(ui, |ui| {
+            egui::ComboBox::from_id_salt("quick-link-station")
+                .width(ui.available_width())
+                .truncate()
+                .selected_text(match &picker.via {
+                    StationRef::Public => "Slipstream Public".into(),
+                    StationRef::Primary => {
+                        if app.client.has_custom_station() {
+                            "My station".into()
+                        } else {
+                            "Slipstream Public".into()
                         }
-                    });
+                    }
+                    StationRef::Account(r) => settings
+                        .accounts
+                        .iter()
+                        .find(|a| AccountRef::of(a) == *r)
+                        .map(|a| a.label())
+                        .unwrap_or_else(|| "Signed out".into()),
+                })
+                .show_ui(ui, |ui| {
+                    theme::console_menu_style(ui.style_mut());
+                    ui.selectable_value(
+                        &mut picker.via,
+                        StationRef::Primary,
+                        if app.client.has_custom_station() { "My station" } else { "Slipstream Public" },
+                    );
+                    if app.client.has_custom_station() {
+                        ui.selectable_value(&mut picker.via, StationRef::Public, "Slipstream Public");
+                    }
+                    for account in settings.accounts.iter().filter(|a| !a.signed_out) {
+                        ui.selectable_value(
+                            &mut picker.via,
+                            StationRef::Account(AccountRef::of(account)),
+                            format!("{} · {}", account.label(), account.user.name),
+                        );
+                    }
                 });
+            ui.horizontal_wrapped(|ui| {
+                let width = ((ui.available_width() - 88.0) / 2.0).clamp(90.0, 220.0);
+                ui.add(theme::text_input(&mut picker.id).hint_text("Partner ID").desired_width(width));
+                let password = ui.add(
+                    theme::text_input(&mut picker.password).password(true).hint_text("Password").desired_width(width),
+                );
+                let ready = app.attempt.is_none()
+                    && picker.id.parse::<DeviceId>().is_ok()
+                    && !picker.password.trim().is_empty();
+                if ui.add_enabled_ui(ready, |ui| theme::pill(ui, "Link", pal::ORANGE())).inner.clicked()
+                    || (ready && password.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+                {
+                    choice = Some(Choice::Connect);
+                }
+            });
+        });
         picker.manual_open = manual.body_response.is_some();
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            if theme::pill(ui, "Refresh", pal::BLUE).clicked() {
+            if theme::pill(ui, "Refresh", pal::BLUE()).clicked() {
                 refresh = true;
             }
-            if theme::pill(ui, "Stations", pal::VIOLET).clicked() {
+            if theme::pill(ui, "Stations", pal::VIOLET()).clicked() {
                 choice = Some(Choice::Stations);
             }
         });
@@ -272,7 +272,7 @@ pub(super) fn window(app: &mut App, ctx: &egui::Context) {
             picker.reveal_manual = true;
             picker.password.clear();
             let Some(route) = recent_station(app, &recent) else {
-                app.toast("Sign in to this link's station under Config → Stations", pal::GOLD);
+                app.toast("Sign in to this link's station under Config → Stations", pal::GOLD());
                 picker.id.clear();
                 app.quick_connect = picker;
                 app.connect_destination = previous_destination;
@@ -356,18 +356,15 @@ fn link_row(
         if enabled { egui::Sense::click() } else { egui::Sense::hover() },
     );
     let p = ui.painter();
-    let fill = if response.hovered() && enabled {
-        egui::Color32::from_rgb(26, 36, 54)
-    } else {
-        egui::Color32::from_rgb(14, 19, 31)
-    };
+    let fill =
+        if response.hovered() && enabled { theme::pal::shade(26, 36, 54) } else { theme::pal::shade(14, 19, 31) };
     p.rect_filled(rect, 7.0, fill);
     p.rect_filled(rect.with_max_x(rect.left() + 6.0), egui::CornerRadius { nw: 7, sw: 7, ..Default::default() }, color);
     p.circle_filled(rect.left_center() + vec2(19.0, 0.0), 4.0, color);
     let text = rect.shrink2(vec2(34.0, 3.0));
     for (label, font, ink, y) in [
-        (name.to_uppercase(), theme::display(18.0), if enabled { pal::TAN } else { pal::DIM }, text.top()),
-        (format!("{id} · {detail}"), theme::body(13.0), pal::DIM, text.top() + 23.0),
+        (name.to_uppercase(), theme::display(18.0), if enabled { pal::TAN() } else { pal::DIM() }, text.top()),
+        (format!("{id} · {detail}"), theme::body(13.0), pal::DIM(), text.top() + 23.0),
     ] {
         let mut job = egui::text::LayoutJob::simple(label, font, ink, text.width().max(1.0));
         job.wrap.max_rows = 1;
@@ -376,7 +373,7 @@ fn link_row(
     theme::delta(
         p,
         egui::Rect::from_center_size(rect.right_center() - vec2(17.0, 0.0), vec2(18.0, 18.0)),
-        if enabled { pal::ORANGE } else { pal::DIM },
+        if enabled { pal::ORANGE() } else { pal::DIM() },
         fill,
         true,
     );
@@ -429,10 +426,10 @@ mod tests {
                 let mut output = ctx.run_ui(
                     egui::RawInput { screen_rect: Some(screen), time: Some(frame as f64), ..Default::default() },
                     |_| {
-                        bounds = theme::modal("layout-regression", pal::GREEN)
+                        bounds = theme::modal("layout-regression", pal::GREEN())
                             .show(&ctx, |ui| {
                                 ui.set_width(theme::dialog_width(&ctx, 550.0));
-                                let chrome = theme::window_header(ui, "New link", pal::GREEN);
+                                let chrome = theme::window_header(ui, "New link", pal::GREEN());
                                 ui.label("Grouped systems");
                                 chrome.footer(ui);
                             })
@@ -448,7 +445,7 @@ mod tests {
                 let mut bands = 0;
                 for shape in output.shapes {
                     if let egui::Shape::Rect(rect) = shape.shape
-                        && [pal::GREEN, pal::RED].contains(&rect.fill)
+                        && [pal::GREEN(), pal::RED()].contains(&rect.fill)
                     {
                         bands += 1;
                         assert!(bounds.expand(0.5).contains_rect(rect.rect), "LCARS chrome escaped the modal frame");

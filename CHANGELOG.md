@@ -13,6 +13,23 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Themes in the app.** The app can wear the stations' **Wasteland**
+  theme: green phosphor, terminal lettering (VT323 and Share Tech Mono),
+  square corners, amber warnings and faint scanlines (never over a remote
+  screen). LCARS stays the default.
+  - **Config → Theme** chooses: *Station's*, *LCARS* or *Wasteland*. It
+    takes effect at once, in every window.
+  - Left on *Station's*, the app follows the theme its station's pages
+    use (**Settings → Theme** in the station's admin console), so a firm's
+    apps match its download page. Needs this version of the station too.
+  - The compact window that old Windows graphics fall back to keeps its
+    one look.
+- **Station dropdowns in the console's own look.** Opened, the theme and
+  other dropdowns on a station's pages showed the browser's stock list
+  (white or grey, a blue highlight). The list is now drawn like the rest
+  of the page in both themes, in Chrome, Edge and other Chromium browsers;
+  browsers that can't yet (Firefox, Safari) show their own list, dark.
+
 ## 0.41.0 — 2026-12-04
 
 - **The pointer moves with your hand.** The remote computer's pointer was

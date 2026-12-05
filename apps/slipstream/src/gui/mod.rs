@@ -256,6 +256,8 @@ pub fn run(opts: GuiOptions) -> Result<()> {
                 return Err(e.into());
             }
             theme::install(&cc.egui_ctx);
+            let settings = client2.settings();
+            theme::set(&cc.egui_ctx, theme::resolve(&settings.app.theme, settings.server.station_theme.as_deref()));
             // SLIPSTREAM_TEST_ZOOM=2: a desktop window drawn like a phone's
             // (screenshots of the narrow layout).
             if let Some(zoom) = std::env::var("SLIPSTREAM_TEST_ZOOM").ok().and_then(|z| z.parse::<f32>().ok()) {
@@ -348,8 +350,11 @@ pub fn run(opts: GuiOptions) -> Result<()> {
 /// layout (sections in a row along the bottom) and pages stack their parts.
 pub const NARROW: f32 = 600.0;
 
+/// A section's label, page and colour (as the theme in use has it).
+type NavEntry = (&'static str, Page, fn() -> Color32);
+
 /// The console's sections: label, page, colour.
-const NAV: [(&str, Page, Color32); 6] = [
+const NAV: [NavEntry; 6] = [
     ("Bridge", Page::Home, pal::PEACH),
     ("Links", Page::Links, pal::BLUE),
     ("Meetings", Page::Meetings, pal::GREEN),
@@ -476,6 +481,8 @@ pub struct App {
     pub incoming: Vec<IncomingSession>,
     toasts: Vec<Toast>,
     pub settings_form: settings::SettingsForm,
+    /// The settings revision the theme was last chosen from.
+    theme_revision: u64,
     #[cfg(target_os = "linux")]
     screen_access: screen_access::ScreenAccess,
     pub motd: Option<String>,
@@ -603,6 +610,7 @@ impl App {
             incoming: Vec::new(),
             toasts: Vec::new(),
             settings_form,
+            theme_revision: u64::MAX,
             #[cfg(target_os = "linux")]
             screen_access,
             motd: None,
@@ -706,7 +714,7 @@ impl App {
                         if let Some(note) = host_session_viewing(&mut self.incoming, session) {
                             self.toasts.push(Toast {
                                 text: note,
-                                color: pal::RED,
+                                color: pal::RED(),
                                 until: Instant::now() + Duration::from_secs(5),
                             });
                         }
@@ -750,7 +758,7 @@ impl App {
                 ClientEvent::Motd(m) => self.motd = Some(m),
                 ClientEvent::Org(o) => self.org = o,
                 ClientEvent::HostSessionStarted { session, peer } => {
-                    self.toast(format!("{peer} is now connected to this device"), pal::RED);
+                    self.toast(format!("{peer} is now connected to this device"), pal::RED());
                     self.incoming.push(IncomingSession {
                         id: session,
                         peer,
@@ -761,13 +769,13 @@ impl App {
                 }
                 ClientEvent::HostSessionViewing { session } => {
                     if let Some(note) = host_session_viewing(&mut self.incoming, session) {
-                        self.toast(note, pal::RED);
+                        self.toast(note, pal::RED());
                     }
                 }
                 ClientEvent::HostSessionEnded { session, reason } => {
                     if let Some(s) = self.incoming.iter().find(|s| s.id == session) {
                         let peer = s.peer.clone();
-                        self.toast(format!("Link with {peer} closed: {reason}"), pal::LAVENDER);
+                        self.toast(format!("Link with {peer} closed: {reason}"), pal::LAVENDER());
                     }
                     self.incoming.retain(|s| s.id != session);
                 }
@@ -787,9 +795,9 @@ impl App {
                     }
                 }
                 ClientEvent::FileReceived { path, .. } => {
-                    self.toast(format!("Received {}", path.display()), pal::GREEN);
+                    self.toast(format!("Received {}", path.display()), pal::GREEN());
                 }
-                ClientEvent::Notice(n) => self.toast(n, pal::GOLD),
+                ClientEvent::Notice(n) => self.toast(n, pal::GOLD()),
                 ClientEvent::CallChanged | ClientEvent::LinkApproval => {}
                 ClientEvent::UpdateAvailable(info) => {
                     if self.update.as_ref().is_none_or(|u| !u.installing && u.info != info) {
@@ -854,12 +862,12 @@ impl App {
         let id: DeviceId = match self.connect_id.parse() {
             Ok(id) => id,
             Err(e) => {
-                self.toast(format!("{e}"), pal::RED);
+                self.toast(format!("{e}"), pal::RED());
                 return;
             }
         };
         if self.connect_pw.trim().is_empty() {
-            self.toast("Enter the partner's password", pal::RED);
+            self.toast("Enter the partner's password", pal::RED());
             return;
         }
         let password = self.connect_pw.clone();
@@ -946,7 +954,7 @@ impl App {
             }
             Err(e) => {
                 tracing::warn!("link to {} failed: {e}", attempt.id);
-                self.toast(format!("Link failed: {e}"), pal::RED);
+                self.toast(format!("Link failed: {e}"), pal::RED());
                 // A refused password for a saved device: ask again, offering
                 // to replace a saved password that no longer works.
                 if chats::wrong_password(&e)
@@ -991,7 +999,7 @@ impl App {
         link.local_name = self.client.settings().device_name;
         link.adopt_chat(chat);
         link.files.lock().unwrap().open = self.open_files;
-        self.toast(format!("Link established with {}", link.info.host_name), pal::GREEN);
+        self.toast(format!("Link established with {}", link.info.host_name), pal::GREEN());
         let main = link.info.displays.iter().find(|d| d.primary).map(|d| d.index);
         let displays = link.wanted_displays();
         let link = Arc::new(Mutex::new(link));
@@ -1024,7 +1032,7 @@ impl App {
     pub fn start_update(&mut self, ctx: &egui::Context) {
         #[cfg(windows)]
         if self.service_busy() {
-            self.toast("Wait for the Windows service operation to finish before updating", pal::GOLD);
+            self.toast("Wait for the Windows service operation to finish before updating", pal::GOLD());
             return;
         }
         let Some(u) = &mut self.update else { return };
@@ -1119,11 +1127,11 @@ impl App {
     #[cfg(windows)]
     pub fn service_action(&mut self, ctx: &egui::Context, install: bool, start_first: bool) {
         if self.update.as_ref().is_some_and(|update| update.installing) {
-            self.toast("Wait for the app update to finish before changing the service", pal::GOLD);
+            self.toast("Wait for the app update to finish before changing the service", pal::GOLD());
             return;
         }
         if install && self.client.settings().host.permanent_password_secret.is_none() {
-            self.toast("Set and save an unattended password first: the service has no one-time passwords", pal::RED);
+            self.toast("Set and save an unattended password first: the service has no one-time passwords", pal::RED());
             return;
         }
         // The elevated process writes what went wrong here.
@@ -1134,7 +1142,7 @@ impl App {
                 Ok(store) => {
                     format!("service install --from \"{}\" --report \"{}\"", store.dir().display(), report.display())
                 }
-                Err(e) => return self.toast(format!("{e:#}"), pal::RED),
+                Err(e) => return self.toast(format!("{e:#}"), pal::RED()),
             }
         } else {
             format!("service uninstall --report \"{}\"", report.display())
@@ -1191,19 +1199,19 @@ impl App {
     #[cfg(target_os = "linux")]
     pub fn service_action(&mut self, ctx: &egui::Context, install: bool, start_first: bool) {
         if self.update.as_ref().is_some_and(|update| update.installing) {
-            self.toast("Wait for the app update to finish before changing the service", pal::GOLD);
+            self.toast("Wait for the app update to finish before changing the service", pal::GOLD());
             return;
         }
         if install && self.client.settings().host.permanent_password_secret.is_none() {
             self.toast(
                 "Set and save an unattended password first: it is what lets you in at the login screen",
-                pal::RED,
+                pal::RED(),
             );
             return;
         }
         let store = match Store::open_default() {
             Ok(store) => store,
-            Err(e) => return self.toast(format!("{e:#}"), pal::RED),
+            Err(e) => return self.toast(format!("{e:#}"), pal::RED()),
         };
         // The elevated process writes what went wrong here.
         let report = store.dir().join("service-report.txt");
@@ -1258,9 +1266,9 @@ impl App {
         let (restart, done) = (*restart, *done);
         self.service_job = None;
         match result {
-            Ok(()) if !restart => self.toast(done, pal::GREEN),
+            Ok(()) if !restart => self.toast(done, pal::GREEN()),
             Ok(()) => {
-                self.toast("Done: restarting Slipstream", pal::GREEN);
+                self.toast("Done: restarting Slipstream", pal::GREEN());
                 if let Ok(exe) = std::env::current_exe()
                     && std::process::Command::new(exe).env("SLIPSTREAM_RESTARTED", "1").spawn().is_ok()
                 {
@@ -1269,7 +1277,7 @@ impl App {
                 }
             }
             // The details stay on the Config page (and the Bridge).
-            Err(e) => self.toast(format!("The service: {}", e.lines().next().unwrap_or("")), pal::RED),
+            Err(e) => self.toast(format!("The service: {}", e.lines().next().unwrap_or("")), pal::RED()),
         }
     }
 
@@ -1283,7 +1291,7 @@ impl App {
                 if slipstream_core::config::is_public_station(&cfg.server) && self.client.has_custom_station() {
                     if asked {
                         self.select_public(true);
-                        self.toast("Slipstream Public is available on its tab", pal::GREEN);
+                        self.toast("Slipstream Public is available on its tab", pal::GREEN());
                     }
                     return;
                 }
@@ -1298,7 +1306,7 @@ impl App {
                 }
                 self.apply_station(cfg, asked);
             }
-            Err(e) if asked => self.toast(format!("Couldn't connect to the station: {e}"), pal::RED),
+            Err(e) if asked => self.toast(format!("Couldn't connect to the station: {e}"), pal::RED()),
             Err(e) => tracing::info!("linking from the download address failed: {e}"),
         }
     }
@@ -1316,23 +1324,23 @@ impl App {
         self.org = cfg.org.clone();
         self.link_code.clear();
         let name = cfg.org.unwrap_or_else(|| cfg.server.clone());
-        self.toast(format!("Connected to {name}"), pal::GREEN);
+        self.toast(format!("Connected to {name}"), pal::GREEN());
     }
 
     /// Confirms a station switch asked for by an outside link.
     fn station_switch_window(&mut self, ctx: &egui::Context) {
         let Some((current, cfg)) = self.station_switch.clone() else { return };
         let (mut switch, mut keep) = (false, false);
-        theme::modal("station-switch", pal::GOLD).show(ctx, |ui| {
+        theme::modal("station-switch", pal::GOLD()).show(ctx, |ui| {
             ui.set_width(theme::dialog_width(ctx, 460.0));
-            keep = theme::window_header(ui, "Switch station?", pal::GOLD).close;
+            keep = theme::window_header(ui, "Switch station?", pal::GOLD()).close;
             let new = cfg.org.as_deref().map(|org| format!("{org} ({})", cfg.server)).unwrap_or_else(|| cfg.server.clone());
             ui.label(format!("A link asks this computer to move from {current} to {new}."));
-            ui.label(egui::RichText::new("Support from your current provider stops reaching this computer. Only switch if your support provider sent you this link.").color(pal::DIM));
+            ui.label(egui::RichText::new("Support from your current provider stops reaching this computer. Only switch if your support provider sent you this link.").color(pal::DIM()));
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
-                switch = theme::pill(ui, "Switch station", pal::GOLD).clicked();
-                keep |= theme::pill(ui, &format!("Keep {current}"), pal::BLUE).clicked();
+                switch = theme::pill(ui, "Switch station", pal::GOLD()).clicked();
+                keep |= theme::pill(ui, &format!("Keep {current}"), pal::BLUE()).clicked();
             });
         });
         if switch {
@@ -1354,7 +1362,7 @@ impl App {
                     if sync_service
                         && info.version_key() < slipstream_session::update::UpdateInfo::current_version_key() =>
                 {
-                    self.toast("The station has an older package than this app; service catch-up needs matching signed release information", pal::RED);
+                    self.toast("The station has an older package than this app; service catch-up needs matching signed release information", pal::RED());
                 }
                 Ok(Some(info)) => {
                     let catch_up = sync_service
@@ -1362,10 +1370,10 @@ impl App {
                     if catch_up {
                         self.toast(
                             "Updating the Windows service from this app — Windows may request administrator approval",
-                            pal::GREEN,
+                            pal::GREEN(),
                         );
                     } else {
-                        self.toast(format!("Slipstream {} is available", info.label()), pal::GREEN);
+                        self.toast(format!("Slipstream {} is available", info.label()), pal::GREEN());
                     }
                     self.update = Some(UpdateState::new(info));
                     if catch_up {
@@ -1375,10 +1383,10 @@ impl App {
                 }
                 Ok(None) if sync_service => self.toast(
                     "The Windows service needs an update, but the station has no signed package available",
-                    pal::RED,
+                    pal::RED(),
                 ),
-                Ok(None) => self.toast("Slipstream is up to date", pal::GREEN),
-                Err(e) => self.toast(format!("Update check failed: {e}"), pal::RED),
+                Ok(None) => self.toast("Slipstream is up to date", pal::GREEN()),
+                Err(e) => self.toast(format!("Update check failed: {e}"), pal::RED()),
             }
         }
         // What Android's installer said about an update handed to it.
@@ -1386,7 +1394,7 @@ impl App {
         if let Some(message) = slipstream_platform::android::take_install_status()
             && !message.is_empty()
         {
-            self.toast(message, pal::RED);
+            self.toast(message, pal::RED());
         }
         let Some(u) = &mut self.update else { return };
         let Some(rx) = &mut u.rx else { return };
@@ -1397,12 +1405,12 @@ impl App {
             #[cfg(target_os = "android")]
             Ok(None) => {
                 self.update = None;
-                self.toast("Android is installing the update: confirm when it asks", pal::GREEN);
+                self.toast("Android is installing the update: confirm when it asks", pal::GREEN());
             }
             #[cfg(not(target_os = "android"))]
             Ok(None) => {
                 self.update = None;
-                self.toast("The Windows service is up to date; this app stays open", pal::GREEN);
+                self.toast("The Windows service is up to date; this app stays open", pal::GREEN());
             }
             Ok(Some(exe)) => {
                 // Relaunch the new version; it waits for us to exit first.
@@ -1731,8 +1739,8 @@ impl App {
         let elbow_w = ((r - l) * 0.34).max(arm_w + 120.0);
         let top_elbow = Rect::from_min_max(pos2(l, top), pos2(l + elbow_w, top + if short { 64.0 } else { 92.0 }));
         let bot_elbow = Rect::from_min_max(pos2(l, b - if short { 48.0 } else { 70.0 }), pos2(l + elbow_w, b));
-        theme::elbow(&painter, top_elbow, arm_w, bar_h, Corner::TopLeft, pal::ORANGE);
-        theme::elbow(&painter, bot_elbow, arm_w, bar_h, Corner::BottomLeft, pal::LAVENDER);
+        theme::elbow(&painter, top_elbow, arm_w, bar_h, Corner::TopLeft, pal::ORANGE());
+        theme::elbow(&painter, bot_elbow, arm_w, bar_h, Corner::BottomLeft, pal::LAVENDER());
 
         // Elbow labels.
         painter.text(
@@ -1752,10 +1760,10 @@ impl App {
 
         // Title, right-aligned on the top bar.
         let title = "SLIPSTREAM REMOTE";
-        let title_galley = painter.layout_no_wrap(title.into(), theme::display_bold(38.0), pal::ORANGE);
+        let title_galley = painter.layout_no_wrap(title.into(), theme::display_bold(38.0), pal::ORANGE());
         let title_w = title_galley.size().x;
         let title_pos = pos2(r - title_w, top + bar_h / 2.0 - title_galley.size().y / 2.0);
-        painter.galley(title_pos, title_galley, pal::ORANGE);
+        painter.galley(title_pos, title_galley, pal::ORANGE());
         // The mark, just left of the title.
         let logo_size = 40.0;
         let logo_rect = Rect::from_min_size(pos2(title_pos.x - logo_size - 8.0, top - 2.0), vec2(logo_size, logo_size));
@@ -1768,14 +1776,14 @@ impl App {
                 Align2::RIGHT_TOP,
                 org.to_uppercase(),
                 theme::display(17.0),
-                pal::LAVENDER,
+                pal::LAVENDER(),
             );
         }
 
         // Top bar segments between the elbow and the title.
         let seg_left = top_elbow.right() + gap;
         let seg_right = title_pos.x - 14.0;
-        let segs = [(0.45, pal::PEACH), (0.18, pal::VIOLET), (0.37, pal::TAN)];
+        let segs = [(0.45, pal::PEACH()), (0.18, pal::VIOLET()), (0.37, pal::TAN())];
         bar_segments(&painter, seg_left, seg_right, top, bar_h, gap, &segs, t, true);
 
         // Bottom bar: segments and live status.
@@ -1791,7 +1799,7 @@ impl App {
             b - bar_h,
             bar_h,
             gap,
-            &[(0.25, pal::BLUE), (0.5, pal::PERIWINKLE), (0.25, pal::GOLD)],
+            &[(0.25, pal::BLUE()), (0.5, pal::PERIWINKLE()), (0.25, pal::GOLD())],
             t,
             false,
         );
@@ -1812,7 +1820,7 @@ impl App {
         // Filler block with ticking readouts.
         if nav_bottom - y > 20.0 {
             let filler = Rect::from_min_max(pos2(l, y), pos2(l + arm_w, nav_bottom));
-            painter.rect_filled(filler, 2.0, pal::ORANGE.gamma_multiply(0.85));
+            painter.rect_filled(filler, 2.0, pal::ORANGE().gamma_multiply(0.85));
             let mut ry = filler.top() + 8.0;
             let mut i = 0;
             while ry + 16.0 < filler.bottom() {
@@ -1838,18 +1846,19 @@ impl App {
         let frame = full.shrink(5.0);
         let p = ui.painter().clone();
         let top = frame.with_max_y(frame.top() + 31.0);
-        p.rect_filled(top, 10.0, pal::PANEL);
-        p.rect_filled(top.with_max_x(top.left() + 12.0), 6.0, pal::ORANGE);
+        p.rect_filled(top, 10.0, pal::PANEL());
+        p.rect_filled(top.with_max_x(top.left() + 12.0), 6.0, pal::ORANGE());
         p.text(
             top.left_center() + vec2(21.0, 0.0),
             Align2::LEFT_CENTER,
             "SLIPSTREAM",
             theme::display_bold(17.0),
-            pal::ORANGE,
+            pal::ORANGE(),
         );
         let start = top.left() + 128.0;
         let width = (top.right() - start - 3.0 * 4.0) / NAV.len() as f32;
         for (i, (label, page, color)) in NAV.iter().enumerate() {
+            let color = &color();
             let rect = Rect::from_min_size(pos2(start + i as f32 * (width + 4.0), top.top()), vec2(width, 31.0));
             let active = self.page == *page || (*page == Page::Links && matches!(self.page, Page::Remote(_)));
             let response = ui.interact(rect, ui.scope_id().with(("compact-nav", i)), egui::Sense::click());
@@ -1859,14 +1868,14 @@ impl App {
             } else {
                 label.to_string()
             };
-            p.text(rect.center(), Align2::CENTER_CENTER, label, theme::display(17.0), pal::BG);
+            p.text(rect.center(), Align2::CENTER_CENTER, label, theme::display(17.0), pal::BG());
             if response.clicked() {
                 self.navigate(*page);
             }
         }
         let footer = frame.with_min_y(frame.bottom() - 21.0);
-        p.rect_filled(footer, 6.0, pal::PANEL);
-        p.rect_filled(footer.with_max_x(footer.left() + 45.0), 6.0, pal::LAVENDER);
+        p.rect_filled(footer, 6.0, pal::PANEL());
+        p.rect_filled(footer.with_max_x(footer.left() + 45.0), 6.0, pal::LAVENDER());
         let (text, color) = self.status_line();
         p.with_clip_rect(footer.shrink(4.0)).text(
             footer.right_center() - vec2(6.0, 0.0),
@@ -1889,6 +1898,7 @@ impl App {
     /// Section button `i` of [`NAV`]; `up`: in a row below the content.
     fn nav_button(&mut self, ui: &mut Ui, i: usize, rect: Rect, up: bool) {
         let (label, page, color) = NAV[i];
+        let color = color();
         let active = self.page == page || (page == Page::Links && matches!(self.page, Page::Remote(_)));
         let mut text = label.to_string();
         if page == Page::Links && !self.tabs.is_empty() {
@@ -1914,11 +1924,11 @@ impl App {
         // Header: an elbow, the title on its bar, a sweep and the
         // organisation under it.
         let elbow = Rect::from_min_max(pos2(l, top), pos2(l + arm_w + 36.0, top + 58.0));
-        theme::elbow(&painter, elbow, arm_w, bar_h, Corner::TopLeft, pal::ORANGE);
-        let title = painter.layout_no_wrap("SLIPSTREAM REMOTE".into(), theme::display_bold(26.0), pal::ORANGE);
+        theme::elbow(&painter, elbow, arm_w, bar_h, Corner::TopLeft, pal::ORANGE());
+        let title = painter.layout_no_wrap("SLIPSTREAM REMOTE".into(), theme::display_bold(26.0), pal::ORANGE());
         let title_pos = pos2(r - title.size().x, top + bar_h / 2.0 - title.size().y / 2.0);
         let logo = Rect::from_min_size(pos2(title_pos.x - 30.0, top - 2.0), vec2(26.0, 26.0));
-        painter.galley(title_pos, title, pal::ORANGE);
+        painter.galley(title_pos, title, pal::ORANGE());
         let tex = self.logo_texture(ui.ctx());
         painter.image(tex, logo, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         bar_segments(
@@ -1928,19 +1938,19 @@ impl App {
             top,
             bar_h,
             gap,
-            &[(0.6, pal::PEACH), (0.4, pal::TAN)],
+            &[(0.6, pal::PEACH()), (0.4, pal::TAN())],
             t,
             true,
         );
         let band = Rect::from_min_max(pos2(l + arm_w + 10.0, top + bar_h + 8.0), pos2(r, elbow.bottom()));
         let mut sweep_right = band.right();
         if let Some(org) = &self.org {
-            let g = painter.layout_no_wrap(org.to_uppercase(), theme::display(15.0), pal::LAVENDER);
+            let g = painter.layout_no_wrap(org.to_uppercase(), theme::display(15.0), pal::LAVENDER());
             sweep_right -= g.size().x + 10.0;
-            painter.galley(pos2(r - g.size().x, band.center().y - g.size().y / 2.0), g, pal::LAVENDER);
+            painter.galley(pos2(r - g.size().x, band.center().y - g.size().y / 2.0), g, pal::LAVENDER());
         }
         if sweep_right - band.left() > 40.0 {
-            theme::sweep(&painter, Rect::from_min_max(band.min, pos2(sweep_right, band.bottom())), t, pal::CYAN);
+            theme::sweep(&painter, Rect::from_min_max(band.min, pos2(sweep_right, band.bottom())), t, pal::CYAN());
         }
 
         // Footer: the status bar, and the section buttons above it.
@@ -1954,7 +1964,7 @@ impl App {
             b - bar_h,
             bar_h,
             gap,
-            &[(0.3, pal::LAVENDER), (0.4, pal::BLUE), (0.3, pal::GOLD)],
+            &[(0.3, pal::LAVENDER()), (0.4, pal::BLUE()), (0.3, pal::GOLD())],
             t,
             false,
         );
@@ -1984,11 +1994,11 @@ impl App {
         let incoming =
             if self.incoming.is_empty() { String::new() } else { format!("  ·  {} INBOUND", self.incoming.len()) };
         match &self.selected_dir_status() {
-            DirStatus::Online { id } => (format!("STATION ONLINE  ·  ID {id}{incoming}"), pal::GREEN),
-            DirStatus::Connecting => ("CONTACTING RELAY NETWORK…".into(), pal::GOLD),
-            DirStatus::Ready => ("SERVER LINK READY".into(), pal::GREEN),
-            DirStatus::NotConfigured => ("NO SERVER CONFIGURED".into(), pal::RED),
-            DirStatus::Error(_) => (format!("SERVER CONNECTION FAILED{incoming}"), pal::RED),
+            DirStatus::Online { id } => (format!("STATION ONLINE  ·  ID {id}{incoming}"), pal::GREEN()),
+            DirStatus::Connecting => ("CONTACTING RELAY NETWORK…".into(), pal::GOLD()),
+            DirStatus::Ready => ("SERVER LINK READY".into(), pal::GREEN()),
+            DirStatus::NotConfigured => ("NO SERVER CONFIGURED".into(), pal::RED()),
+            DirStatus::Error(_) => (format!("SERVER CONNECTION FAILED{incoming}"), pal::RED()),
         }
     }
 
@@ -2001,17 +2011,17 @@ impl App {
         let mut y = screen.bottom() - 60.0;
         let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("toasts")));
         for toast in self.toasts.iter().rev().take(4) {
-            let galley = painter.layout(toast.text.clone(), theme::body(16.0), pal::TEXT, 520.0);
+            let galley = painter.layout(toast.text.clone(), theme::body(16.0), pal::TEXT(), 520.0);
             let size = galley.size() + vec2(48.0, 18.0);
             let rect = Rect::from_min_size(pos2(screen.right() - size.x - 24.0, y - size.y), size);
             theme::glow(&painter, rect, 8.0, toast.color, 1.0);
-            painter.rect_filled(rect, 8.0, pal::PANEL);
+            painter.rect_filled(rect, 8.0, pal::PANEL());
             painter.rect_filled(
                 Rect::from_min_size(rect.min, vec2(10.0, rect.height())),
                 egui::CornerRadius { nw: 8, sw: 8, ..Default::default() },
                 toast.color,
             );
-            painter.galley(rect.min + vec2(26.0, 9.0), galley, pal::TEXT);
+            painter.galley(rect.min + vec2(26.0, 9.0), galley, pal::TEXT());
             y -= size.y + 10.0;
         }
         ctx.request_repaint_after(Duration::from_millis(500));
@@ -2023,16 +2033,16 @@ impl App {
         }
         let (mut hide, mut quit) = (false, false);
         let mut close = false;
-        let result=theme::modal("tray-hint",pal::LAVENDER).show(ctx, |ui| {
+        let result=theme::modal("tray-hint",pal::LAVENDER()).show(ctx, |ui| {
             ui.set_width(theme::dialog_width(ctx,460.0));
-            let chrome=theme::window_header(ui,"Keep running in the tray?",pal::LAVENDER);
+            let chrome=theme::window_header(ui,"Keep running in the tray?",pal::LAVENDER());
             close=chrome.close;
             ui.add_space(8.0);
             ui.label("Slipstream is set to keep running in the system tray when its window is closed, so this computer stays reachable. Use the tray icon to open it again or to quit.");
             ui.add_space(12.0);
             ui.horizontal_wrapped(|ui| {
-                hide = theme::pill(ui, "Hide to tray", pal::LAVENDER).clicked();
-                quit = theme::pill(ui, "Quit Slipstream", pal::RED).clicked();
+                hide = theme::pill(ui, "Hide to tray", pal::LAVENDER()).clicked();
+                quit = theme::pill(ui, "Quit Slipstream", pal::RED()).clicked();
             });
             chrome.footer(ui);
         });
@@ -2058,15 +2068,15 @@ impl App {
         let id = a.id;
         let t = self.time();
         let mut cancel = false;
-        let result = theme::modal("connecting", pal::BLUE).show(ctx, |ui| {
+        let result = theme::modal("connecting", pal::BLUE()).show(ctx, |ui| {
             ui.set_width(theme::dialog_width(ctx, 420.0));
-            let chrome = theme::window_header(ui, "Establishing link", pal::BLUE);
+            let chrome = theme::window_header(ui, "Establishing link", pal::BLUE());
             cancel = chrome.close;
-            ui.label(egui::RichText::new(format!("PARTNER {id}")).font(theme::mono(15.0)).color(pal::BLUE));
+            ui.label(egui::RichText::new(format!("PARTNER {id}")).font(theme::mono(15.0)).color(pal::BLUE()));
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(vec2(40.0, 40.0), egui::Sense::hover());
-                theme::spinner(ui.painter(), rect.center(), 14.0, pal::CYAN, t);
+                theme::spinner(ui.painter(), rect.center(), 14.0, pal::CYAN(), t);
                 ui.add(egui::Label::new(egui::RichText::new(progress).font(theme::body(18.0))).wrap());
             });
             ui.add_space(12.0);
@@ -2074,7 +2084,7 @@ impl App {
                 vec2(ui.available_width(), 36.0),
                 egui::Layout::right_to_left(egui::Align::Center),
                 |ui| {
-                    if theme::pill(ui, "Abort", pal::RED).clicked() {
+                    if theme::pill(ui, "Abort", pal::RED()).clicked() {
                         cancel = true;
                     }
                 },
@@ -2285,6 +2295,14 @@ impl eframe::App for App {
         self.screen_access.poll();
         // Here, not in `ui`: eframe skips that while the window is minimized,
         // and a link made meanwhile (a slow one, say) never opened.
+        // The theme follows the settings: the app's own choice, else its
+        // station's (which arrives with the station's hello).
+        let revision = self.client.settings_revision();
+        if revision != self.theme_revision {
+            self.theme_revision = revision;
+            let settings = self.client.settings();
+            theme::set(ctx, theme::resolve(&settings.app.theme, settings.server.station_theme.as_deref()));
+        }
         self.poll_attempt(ctx);
         self.poll_update(ctx);
         self.poll_link();
@@ -2399,7 +2417,7 @@ impl eframe::App for App {
                 }
                 match StationLink::parse(&url) {
                     Some(link) => self.start_link(ctx, link, true, true),
-                    None => self.toast("That link isn't a Slipstream station link", pal::RED),
+                    None => self.toast("That link isn't a Slipstream station link", pal::RED()),
                 }
             }
         }

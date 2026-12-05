@@ -271,6 +271,14 @@ def main():
                 assert station_settings(theme='wasteland')['theme'] == 'wasteland'
                 assert theme(admin) == ('wasteland', True) and theme(Browser(address), '/') == ('wasteland', True)
                 assert 'assets/theme-wasteland.css?v=' in admin.request('/admin/')
+                # Apps hear the station's theme in its hello, and follow it by default.
+                def hello_theme():
+                    key = json.loads((data / 'station.json').read_text()).get('access_key')
+                    body = json.dumps({'op': 'hello', 'key': key}).encode()
+                    request = urllib.request.Request(address + '/api/', data=body, headers={'Content-Type': 'application/json'})
+                    with urllib.request.urlopen(request, timeout=10) as response:
+                        return json.load(response)['theme']
+                assert hello_theme() == 'wasteland'
                 # A technician's own choice wins over the station's, for them only.
                 admin.request('/admin/?tab=techs', action='my_theme', theme='lcars', status=302)
                 assert json.loads((data / 'accounts/admin.json').read_text())['theme'] == 'lcars'
@@ -284,7 +292,7 @@ def main():
                 admin.request('/admin/?tab=techs', status=400, csrf='invalid', action='my_theme', theme='lcars')
                 assert 'theme' not in json.loads((data / 'accounts/admin.json').read_text())
                 assert station_settings(theme='nonsense')['theme'] == 'lcars'
-                assert theme(admin) == ('lcars', False)
+                assert theme(admin) == ('lcars', False) and hello_theme() == 'lcars'
                 for name in ('theme-wasteland.css', 'VT323-Regular.woff2'):
                     with urllib.request.urlopen(f'{address}/assets/{name}', timeout=10) as response:
                         assert response.status == 200 and len(response.read()) > 1000

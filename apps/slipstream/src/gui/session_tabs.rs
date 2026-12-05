@@ -186,7 +186,7 @@ pub(super) fn show(
     let origin = ctx.input(|i| i.viewport().inner_rect.map(|r| r.min));
     let screen_rect = |r: Rect| origin.map(|p| r.translate(p.to_vec2()) * scale);
     let bar = area.with_max_y(area.top() + 37.0);
-    ui.painter().rect_filled(bar, 5.0, pal::PANEL);
+    ui.painter().rect_filled(bar, 5.0, pal::PANEL());
     let mut actions = Vec::new();
     let mut child = ui.new_child(UiBuilder::new().max_rect(bar.shrink2(vec2(4.0, 2.0))));
     // A slim scroll rail leaves the tab height intact when many links overflow.
@@ -201,8 +201,12 @@ pub(super) fn show(
             ui.spacing_mut().item_spacing.x = 4.0;
             let meeting_shown = meeting.is_some_and(|m| m.1);
             if root
-                && theme::pill(ui, "Bridge", if active.is_none() && !meeting_shown { pal::PEACH } else { pal::BLUE })
-                    .clicked()
+                && theme::pill(
+                    ui,
+                    "Bridge",
+                    if active.is_none() && !meeting_shown { pal::PEACH() } else { pal::BLUE() },
+                )
+                .clicked()
             {
                 actions.push((0, TabAction::Bridge));
             }
@@ -210,20 +214,20 @@ pub(super) fn show(
                 let (rect, response) = ui.allocate_exact_size(vec2(200.0, 29.0), Sense::click());
                 let response = response.on_hover_text(format!("Meeting: {title}"));
                 let color = if shown {
-                    pal::GREEN
+                    pal::GREEN()
                 } else if response.hovered() {
-                    pal::TAN
+                    pal::TAN()
                 } else {
-                    pal::GREEN.gamma_multiply(0.6)
+                    pal::GREEN().gamma_multiply(0.6)
                 };
                 ui.painter().rect_filled(rect, 6.0, color);
-                ui.painter().circle_filled(rect.left_center() + vec2(14.0, 0.0), 5.0, pal::RED);
+                ui.painter().circle_filled(rect.left_center() + vec2(14.0, 0.0), 5.0, pal::RED());
                 ui.painter().with_clip_rect(rect.shrink(4.0)).text(
                     rect.left_center() + vec2(26.0, 0.0),
                     Align2::LEFT_CENTER,
                     title.to_uppercase(),
                     theme::display(17.0),
-                    pal::BG,
+                    pal::BG(),
                 );
                 if response.clicked() {
                     actions.push((0, TabAction::Meeting));
@@ -239,18 +243,18 @@ pub(super) fn show(
                     .on_hover_cursor(egui::CursorIcon::Grab)
                     .on_hover_text(format!("{}\nDrag to reorder or move between tabs and windows", entry.label()));
                 let color = if active == Some(*id) {
-                    pal::LAVENDER
+                    pal::LAVENDER()
                 } else if response.hovered() {
-                    pal::BLUE
+                    pal::BLUE()
                 } else {
-                    pal::VIOLET
+                    pal::VIOLET()
                 };
                 ui.painter().rect_filled(rect, 6.0, color);
                 // Several screens: a monitor with the screen's number after the name.
                 let text_end = match entry.screen {
                     Some(n) => {
                         let glyph = Rect::from_center_size(body.right_center() - vec2(17.0, 0.0), vec2(26.0, 22.0));
-                        theme::monitor_glyph(ui.painter(), glyph, Some(n), pal::BG);
+                        theme::monitor_glyph(ui.painter(), glyph, Some(n), pal::BG());
                         glyph.left() - 4.0
                     }
                     None => body.right(),
@@ -260,7 +264,7 @@ pub(super) fn show(
                     Align2::LEFT_CENTER,
                     name.to_uppercase(),
                     theme::display(17.0),
-                    pal::BG,
+                    pal::BG(),
                 );
                 if response.clicked() {
                     actions.push((*id, TabAction::Activate));
@@ -296,7 +300,7 @@ pub(super) fn show(
                     Align2::CENTER_CENTER,
                     "×",
                     theme::body(21.0),
-                    if end.hovered() { pal::RED } else { pal::BG },
+                    if end.hovered() { pal::RED() } else { pal::BG() },
                 );
                 if end.clicked() {
                     actions.push((*id, TabAction::CloseScreen));
@@ -312,9 +316,10 @@ pub(super) fn show(
             // directly after Bridge when the strip has no sessions.
             let (plus, add) = ui.allocate_exact_size(vec2(33.0, 29.0), Sense::click());
             let add = add.on_hover_text("New link · recent and saved systems");
-            ui.painter().rect_filled(plus, 9.0, if add.hovered() { pal::TAN } else { pal::GREEN });
+            ui.painter().rect_filled(plus, 9.0, if add.hovered() { pal::TAN() } else { pal::GREEN() });
             for offset in [vec2(7.0, 0.0), vec2(0.0, 7.0)] {
-                ui.painter().line_segment([plus.center() - offset, plus.center() + offset], Stroke::new(2.0, pal::BG));
+                ui.painter()
+                    .line_segment([plus.center() - offset, plus.center() + offset], Stroke::new(2.0, pal::BG()));
             }
             add.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "New link"));
             if add.clicked() {
@@ -381,13 +386,13 @@ pub(super) fn show(
             let drag = state.drag.as_ref().unwrap();
             let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("session-tab-drag")));
             let badge = Rect::from_min_size(pos + vec2(12.0, 14.0), vec2(210.0, 30.0));
-            p.rect_filled(badge, 6.0, pal::LAVENDER);
+            p.rect_filled(badge, 6.0, pal::LAVENDER());
             p.with_clip_rect(badge.shrink(5.0)).text(
                 badge.center(),
                 Align2::CENTER_CENTER,
                 &drag.label,
                 theme::display(17.0),
-                pal::BG,
+                pal::BG(),
             );
             for viewport in state.targets.keys() {
                 ctx.request_repaint_of(*viewport);
@@ -400,7 +405,7 @@ pub(super) fn show(
         && let Some((destination, before)) = state.destination(drag.id, point)
         && destination == viewport
     {
-        ui.painter().rect_stroke(bar.shrink(1.0), 5.0, Stroke::new(2.0, pal::GREEN), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(bar.shrink(1.0), 5.0, Stroke::new(2.0, pal::GREEN()), egui::StrokeKind::Inside);
         if let Some(target) = state.targets.get(&viewport) {
             let x = before
                 .and_then(|id| target.slots.iter().find(|(other, _)| *other == id).map(|(_, r)| r.left()))
@@ -409,7 +414,7 @@ pub(super) fn show(
                 let x = x / scale - origin.x;
                 ui.painter().line_segment(
                     [egui::pos2(x, bar.top()), egui::pos2(x, bar.bottom())],
-                    Stroke::new(3.0, pal::GREEN),
+                    Stroke::new(3.0, pal::GREEN()),
                 );
             }
         }
@@ -645,7 +650,7 @@ mod tests {
                             pos2(last.right() + 20.0, 15.0)
                         } else {
                             let bridge = if root {
-                                ui.painter().layout_no_wrap("BRIDGE".into(), theme::display(17.0), pal::BG).size().x
+                                ui.painter().layout_no_wrap("BRIDGE".into(), theme::display(17.0), pal::BG()).size().x
                                     + 32.0
                                     + 4.0
                             } else {

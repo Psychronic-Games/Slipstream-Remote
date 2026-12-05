@@ -221,11 +221,11 @@ impl Meetings {
         match progress {
             Some(calls::Progress::Answered) => {
                 self.outgoing = None;
-                app.toast("Call answered", pal::GREEN);
+                app.toast("Call answered", pal::GREEN());
             }
             Some(calls::Progress::Ended(reason)) => {
                 self.outgoing = None;
-                app.toast(reason, pal::GOLD);
+                app.toast(reason, pal::GOLD());
             }
             _ => {}
         }
@@ -457,19 +457,19 @@ fn incoming(meetings: &mut Meetings, app: &mut App, ctx: &egui::Context) {
         return;
     };
     let mut accepted = None;
-    theme::modal("incoming-meeting-call", pal::GREEN).show(ctx, |ui| {
+    theme::modal("incoming-meeting-call", pal::GREEN()).show(ctx, |ui| {
         ui.set_width(theme::dialog_width(ctx, 440.0));
-        if theme::window_header(ui, "Incoming transmission", pal::GREEN).close {
+        if theme::window_header(ui, "Incoming transmission", pal::GREEN()).close {
             accepted = Some(false);
         }
-        ui.label(RichText::new(&call.name).font(theme::display(24.0)).color(pal::TAN));
+        ui.label(RichText::new(&call.name).font(theme::display(24.0)).color(pal::TAN()));
         ui.label(format!("Inviting you to {}", call.invitation.title));
         ui.label("Answer with your microphone muted. You can unmute or share your camera in the meeting.");
         ui.horizontal_wrapped(|ui| {
-            if theme::pill(ui, "Answer", pal::GREEN).clicked() {
+            if theme::pill(ui, "Answer", pal::GREEN()).clicked() {
                 accepted = Some(true);
             }
-            if theme::pill(ui, "Decline", pal::RED).clicked() {
+            if theme::pill(ui, "Decline", pal::RED()).clicked() {
                 accepted = Some(false);
             }
         });
@@ -576,7 +576,7 @@ fn call_form(meetings: &mut Meetings, app: &App, ui: &mut Ui, allow: bool) {
 }
 fn call_button(meetings: &mut Meetings, app: &App, ui: &mut Ui, allow: bool) {
     let available = allow && meetings.calling.is_none() && meetings.outgoing.is_none();
-    if ui.add_enabled_ui(available, |ui| theme::pill(ui, "Call system", pal::GREEN)).inner.clicked() {
+    if ui.add_enabled_ui(available, |ui| theme::pill(ui, "Call system", pal::GREEN())).inner.clicked() {
         match meetings.call_id.parse::<DeviceId>() {
             Ok(id) => meetings.call_target(id, app.client.station_settings()),
             Err(e) => meetings.error = Some(format!("{e:#}")),
@@ -615,9 +615,9 @@ pub(super) fn ui(app: &mut App, ui: &mut Ui) {
         let _ = slipstream_platform::android::action(16);
     }
     if let Some(error) = meetings.error.clone() {
-        theme::panel(ui, "Meeting notice", pal::GOLD, |ui| {
+        theme::panel(ui, "Meeting notice", pal::GOLD(), |ui| {
             ui.label(error);
-            if theme::pill(ui, "Dismiss", pal::BLUE).clicked() {
+            if theme::pill(ui, "Dismiss", pal::BLUE()).clicked() {
                 meetings.error = None;
             }
         });
@@ -626,7 +626,7 @@ pub(super) fn ui(app: &mut App, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.spinner();
             ui.label("Preparing call…");
-            if theme::pill(ui, "Cancel call", pal::PEACH).clicked() {
+            if theme::pill(ui, "Cancel call", pal::PEACH()).clicked() {
                 meetings.calling = None;
                 meetings.target = None;
             }
@@ -642,7 +642,7 @@ pub(super) fn ui(app: &mut App, ui: &mut Ui) {
                 } else {
                     "Calling…"
                 });
-                if theme::pill(ui, "Cancel call", pal::PEACH)
+                if theme::pill(ui, "Cancel call", pal::PEACH())
                     .on_hover_text("Stop ringing this person. Your meeting stays open.")
                     .clicked()
                 {
@@ -652,11 +652,11 @@ pub(super) fn ui(app: &mut App, ui: &mut Ui) {
         }
     }
     if meetings.joining.is_some() {
-        theme::panel(ui, "Joining meeting", pal::GREEN, |ui| {
+        theme::panel(ui, "Joining meeting", pal::GREEN(), |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spinner();
                 ui.label("Preparing meeting…");
-                if theme::pill(ui, "Cancel", pal::PEACH).clicked() {
+                if theme::pill(ui, "Cancel", pal::PEACH()).clicked() {
                     meetings.joining = None;
                     meetings.target = None;
                 }
@@ -664,11 +664,12 @@ pub(super) fn ui(app: &mut App, ui: &mut Ui) {
         });
     } else if meetings.active.is_none() {
         ui.horizontal_wrapped(|ui| {
-            if theme::pill(ui, "Start or join", if !meetings.setup_devices { pal::GREEN } else { pal::BLUE }).clicked()
+            if theme::pill(ui, "Start or join", if !meetings.setup_devices { pal::GREEN() } else { pal::BLUE() })
+                .clicked()
             {
                 meetings.setup_devices = false;
             }
-            if theme::pill(ui, "Devices", if meetings.setup_devices { pal::GREEN } else { pal::BLUE }).clicked() {
+            if theme::pill(ui, "Devices", if meetings.setup_devices { pal::GREEN() } else { pal::BLUE() }).clicked() {
                 meetings.setup_devices = true;
             }
         });
@@ -683,16 +684,16 @@ pub(super) fn ui(app: &mut App, ui: &mut Ui) {
     if let Some(mut active) = meetings.active.take() {
         let state = active.state();
         if state.ended.is_some() || state.waiting {
-            theme::panel(ui, &state.title, pal::GREEN, |ui| {
+            theme::panel(ui, &state.title, pal::GREEN(), |ui| {
                 if let Some(reason) = &state.ended {
-                    ui.label(RichText::new(reason).color(pal::GOLD));
-                    if theme::pill(ui, "Close meeting", pal::PEACH).clicked() {
+                    ui.label(RichText::new(reason).color(pal::GOLD()));
+                    if theme::pill(ui, "Close meeting", pal::PEACH()).clicked() {
                         leave = true;
                     }
                 } else {
-                    ui.label(RichText::new("Waiting for the organizer to admit you…").color(pal::GOLD));
+                    ui.label(RichText::new("Waiting for the organizer to admit you…").color(pal::GOLD()));
                     ui.label("Your microphone and camera are off while you wait.");
-                    if theme::pill(ui, "Cancel join request", pal::PEACH).clicked() {
+                    if theme::pill(ui, "Cancel join request", pal::PEACH()).clicked() {
                         leave = true;
                     }
                 }
@@ -703,38 +704,38 @@ pub(super) fn ui(app: &mut App, ui: &mut Ui) {
         meetings.active = Some(active);
     }
     if meetings.confirm_end {
-        theme::modal("end-meeting-confirm", pal::RED).show(&ctx, |ui| {
+        theme::modal("end-meeting-confirm", pal::RED()).show(&ctx, |ui| {
             ui.set_width(theme::dialog_width(&ctx, 430.0));
-            if theme::window_header(ui, "End meeting for everyone?", pal::RED).close {
+            if theme::window_header(ui, "End meeting for everyone?", pal::RED()).close {
                 meetings.confirm_end = false;
             }
             ui.label("Everyone will be disconnected from this meeting. Remote support links stay connected.");
             ui.horizontal_wrapped(|ui| {
-                if theme::pill(ui, "End for everyone", pal::RED).clicked() {
+                if theme::pill(ui, "End for everyone", pal::RED()).clicked() {
                     meetings.confirm_end = false;
                     leave = true;
                 }
-                if theme::pill(ui, "Keep meeting open", pal::BLUE).clicked() {
+                if theme::pill(ui, "Keep meeting open", pal::BLUE()).clicked() {
                     meetings.confirm_end = false;
                 }
             });
         });
     }
     if let Some((id, name)) = meetings.confirm_remove.clone() {
-        theme::modal("remove-meeting-participant", pal::PEACH).show(&ctx, |ui| {
+        theme::modal("remove-meeting-participant", pal::PEACH()).show(&ctx, |ui| {
             ui.set_width(theme::dialog_width(&ctx, 400.0));
-            if theme::window_header(ui, "Remove participant?", pal::PEACH).close {
+            if theme::window_header(ui, "Remove participant?", pal::PEACH()).close {
                 meetings.confirm_remove = None;
             }
             ui.label(format!("Remove {name} from this meeting?"));
             ui.horizontal_wrapped(|ui| {
-                if theme::pill(ui, "Remove participant", pal::RED).clicked() {
+                if theme::pill(ui, "Remove participant", pal::RED()).clicked() {
                     if let Some(active) = &meetings.active {
                         active.meeting.command(Command::Remove(id));
                     }
                     meetings.confirm_remove = None;
                 }
-                if theme::pill(ui, "Cancel", pal::BLUE).clicked() {
+                if theme::pill(ui, "Cancel", pal::BLUE()).clicked() {
                     meetings.confirm_remove = None;
                 }
             });
@@ -763,10 +764,10 @@ pub(super) fn ui(app: &mut App, ui: &mut Ui) {
     app.meetings = meetings;
 }
 fn setup(meetings: &mut Meetings, app: &App, ui: &mut Ui) {
-    theme::panel(ui, "Start a meeting", pal::GREEN, |ui| {
+    theme::panel(ui, "Start a meeting", pal::GREEN(), |ui| {
         ui.label(
             RichText::new("Talk, share a screen, or show your camera. Everyone joins muted with their camera off.")
-                .color(pal::DIM),
+                .color(pal::DIM()),
         );
         ui.add_space(4.0);
         // Labelled rows like Config: the console's own inputs, sized for
@@ -782,30 +783,30 @@ fn setup(meetings: &mut Meetings, app: &App, ui: &mut Ui) {
         let microphone = meetings.devices.microphone_name(meetings.microphone_device.as_deref());
         let camera = meetings.devices.camera_name(meetings.camera_index);
         let device = |ui: &mut Ui, name: String| {
-            ui.add(egui::Label::new(RichText::new(&name).color(pal::TEXT)).truncate()).on_hover_text(name);
+            ui.add(egui::Label::new(RichText::new(&name).color(pal::TEXT())).truncate()).on_hover_text(name);
         };
         super::settings::row(ui, "Microphone", |ui| device(ui, microphone));
         super::settings::row(ui, "Camera", |ui| device(ui, camera));
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            if theme::pill(ui, "Create meeting", pal::GREEN).clicked() {
+            if theme::pill(ui, "Create meeting", pal::GREEN()).clicked() {
                 meetings.host(&app.client, &app.rt, ui.ctx());
             }
-            if theme::pill(ui, "Choose devices", pal::BLUE).clicked() {
+            if theme::pill(ui, "Choose devices", pal::BLUE()).clicked() {
                 meetings.setup_devices = true;
             }
         });
     });
     ui.add_space(10.0);
-    theme::panel(ui, "Join a meeting", pal::BLUE, |ui| {
-        ui.label(RichText::new("Paste the invitation your organizer shared with you.").color(pal::DIM));
+    theme::panel(ui, "Join a meeting", pal::BLUE(), |ui| {
+        ui.label(RichText::new("Paste the invitation your organizer shared with you.").color(pal::DIM()));
         ui.add(
             theme::text_area(&mut meetings.join_text)
                 .desired_rows(2)
                 .desired_width(ui.available_width())
                 .hint_text("Slipstream meeting invitation"),
         );
-        if theme::pill(ui, "Join meeting", pal::BLUE).clicked() {
+        if theme::pill(ui, "Join meeting", pal::BLUE()).clicked() {
             match Invitation::parse(&meetings.join_text) {
                 Ok(invite) => meetings.join(invite, &app.client, &app.rt, ui.ctx()),
                 Err(error) => meetings.error = Some(format!("{error:#}")),
@@ -813,9 +814,10 @@ fn setup(meetings: &mut Meetings, app: &App, ui: &mut Ui) {
         }
     });
     ui.add_space(10.0);
-    theme::panel(ui, "Call a system", pal::LAVENDER, |ui| {
+    theme::panel(ui, "Call a system", pal::LAVENDER(), |ui| {
         ui.label(
-            RichText::new("Ring someone by their Slipstream ID, or use Meeting beside a saved system.").color(pal::DIM),
+            RichText::new("Ring someone by their Slipstream ID, or use Meeting beside a saved system.")
+                .color(pal::DIM()),
         );
         call_form(meetings, app, ui, true);
         let mut allowed = !app.client.settings().app.block_meeting_calls;
@@ -835,9 +837,9 @@ fn toolbar(meetings: &mut Meetings, active: &mut Active, state: &State, app: &Ap
         ui.add_enabled_ui(active.mic_job.is_none() && (active.microphone.is_some() || active.sound.is_some()), |ui| {
             let on = active.microphone.is_some();
             let (label, icon, color) = if on {
-                ("Mute", theme::ConsoleIcon::Microphone, pal::GREEN)
+                ("Mute", theme::ConsoleIcon::Microphone, pal::GREEN())
             } else {
-                ("Unmute", theme::ConsoleIcon::MicrophoneOff, pal::BLUE)
+                ("Unmute", theme::ConsoleIcon::MicrophoneOff, pal::BLUE())
             };
             if theme::console_button(ui, label, color, icon, false).clicked() {
                 if active.microphone.is_some() {
@@ -855,7 +857,7 @@ fn toolbar(meetings: &mut Meetings, active: &mut Active, state: &State, app: &Ap
             } else {
                 "Camera"
             };
-            if theme::console_button(ui, label, pal::VIOLET, theme::ConsoleIcon::Camera, false).clicked() {
+            if theme::console_button(ui, label, pal::VIOLET(), theme::ConsoleIcon::Camera, false).clicked() {
                 if active.source == Source::Camera {
                     stop_video(active);
                 } else {
@@ -863,19 +865,19 @@ fn toolbar(meetings: &mut Meetings, active: &mut Active, state: &State, app: &Ap
                 }
             }
             let share = if active.source == Source::Screen { "Change screen" } else { "Share screen" };
-            if theme::console_button(ui, share, pal::BLUE, theme::ConsoleIcon::ShareScreen, false).clicked() {
+            if theme::console_button(ui, share, pal::BLUE(), theme::ConsoleIcon::ShareScreen, false).clicked() {
                 meetings.screen_picker = Some(screens::Picker::new(app, ui.ctx()));
             }
         });
         if active.source == Source::Screen
-            && theme::console_button(ui, "Stop sharing", pal::PEACH, theme::ConsoleIcon::ShareScreen, false).clicked()
+            && theme::console_button(ui, "Stop sharing", pal::PEACH(), theme::ConsoleIcon::ShareScreen, false).clicked()
         {
             stop_video(active);
         }
         if theme::console_button(
             ui,
             if state.host { "End meeting" } else { "Leave meeting" },
-            pal::RED,
+            pal::RED(),
             theme::ConsoleIcon::End,
             false,
         )
@@ -892,7 +894,7 @@ fn toolbar(meetings: &mut Meetings, active: &mut Active, state: &State, app: &Ap
         ui.horizontal_wrapped(|ui| {
             ui.spinner();
             ui.label("Starting microphone…");
-            if theme::pill(ui, "Cancel microphone", pal::PEACH).clicked() {
+            if theme::pill(ui, "Cancel microphone", pal::PEACH()).clicked() {
                 if let Some(job) = &active.mic_job {
                     job.cancelled.store(true, std::sync::atomic::Ordering::Release);
                 }
@@ -907,7 +909,7 @@ fn toolbar(meetings: &mut Meetings, active: &mut Active, state: &State, app: &Ap
         ui.horizontal_wrapped(|ui| {
             ui.spinner();
             ui.label("Preparing sharing…");
-            if theme::pill(ui, "Cancel sharing", pal::PEACH).clicked() {
+            if theme::pill(ui, "Cancel sharing", pal::PEACH()).clicked() {
                 if let Some(job) = &active.video_job {
                     job.cancelled.store(true, std::sync::atomic::Ordering::Release);
                 }
@@ -924,25 +926,25 @@ fn toolbar(meetings: &mut Meetings, active: &mut Active, state: &State, app: &Ap
         } else {
             format!("Microphone muted · {}", meetings.devices.microphone_name(meetings.microphone_device.as_deref()))
         })
-        .color(if active.microphone.is_some() { pal::GREEN } else { pal::GOLD }),
+        .color(if active.microphone.is_some() { pal::GREEN() } else { pal::GOLD() }),
     );
     if active.source != Source::None {
         ui.label(format!("Sharing: {}", active.video_name));
     }
     if active.sound_job.is_some() {
         ui.label("Preparing speakers…");
-    } else if active.sound.is_none() && theme::pill(ui, "Retry speakers", pal::BLUE).clicked() {
+    } else if active.sound.is_none() && theme::pill(ui, "Retry speakers", pal::BLUE()).clicked() {
         active.sound_attempted = false;
     }
 }
 fn participants(meetings: &mut Meetings, active: &mut Active, state: &State, app: &mut App, ui: &mut Ui) {
     if state.host {
-        theme::panel(ui, "Invite and admission", pal::LAVENDER, |ui| {
-            if theme::pill(ui, "Copy invitation", pal::LAVENDER).clicked() {
+        theme::panel(ui, "Invite and admission", pal::LAVENDER(), |ui| {
+            if theme::pill(ui, "Copy invitation", pal::LAVENDER()).clicked() {
                 match active.meeting.invitation.encode() {
                     Ok(invite) => {
                         ui.ctx().copy_text(invite);
-                        app.toast("Meeting invitation copied", pal::GREEN);
+                        app.toast("Meeting invitation copied", pal::GREEN());
                     }
                     Err(error) => meetings.error = Some(format!("{error:#}")),
                 }
@@ -958,15 +960,15 @@ fn participants(meetings: &mut Meetings, active: &mut Active, state: &State, app
         });
         ui.add_space(10.0);
         if !state.lobby.is_empty() {
-            theme::panel(ui, "Waiting to join", pal::GOLD, |ui| {
+            theme::panel(ui, "Waiting to join", pal::GOLD(), |ui| {
                 for member in &state.lobby {
                     ui.push_id(member.id, |ui| {
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new(&member.name).color(pal::TAN));
-                            if theme::pill(ui, "Admit", pal::GREEN).clicked() {
+                            ui.label(RichText::new(&member.name).color(pal::TAN()));
+                            if theme::pill(ui, "Admit", pal::GREEN()).clicked() {
                                 active.meeting.command(Command::Admit(member.id));
                             }
-                            if theme::pill(ui, "Decline", pal::RED).clicked() {
+                            if theme::pill(ui, "Decline", pal::RED()).clicked() {
                                 active.meeting.command(Command::Reject(member.id));
                             }
                         });
@@ -976,8 +978,8 @@ fn participants(meetings: &mut Meetings, active: &mut Active, state: &State, app
             ui.add_space(10.0);
         }
     }
-    theme::panel(ui, "Participants", pal::BLUE, |ui| {
-        if active.room.pin.is_some() && theme::pill(ui, "Unpin video", pal::BLUE).clicked() {
+    theme::panel(ui, "Participants", pal::BLUE(), |ui| {
+        if active.room.pin.is_some() && theme::pill(ui, "Unpin video", pal::BLUE()).clicked() {
             active.room.pin = None;
         }
         for member in &state.participants {
@@ -990,7 +992,7 @@ fn participants(meetings: &mut Meetings, active: &mut Active, state: &State, app
                             if member.id == state.local { " (you)" } else { "" },
                             if member.id == 1 { " · organizer" } else { "" }
                         ))
-                        .color(pal::TAN),
+                        .color(pal::TAN()),
                     );
                     ui.label(if member.microphone { "Microphone on" } else { "Muted" });
                     ui.label(match member.source {
@@ -1003,14 +1005,14 @@ fn participants(meetings: &mut Meetings, active: &mut Active, state: &State, app
                         && theme::pill(
                             ui,
                             if active.room.pin == Some(member.id) { "Pinned" } else { "Pin video" },
-                            pal::BLUE,
+                            pal::BLUE(),
                         )
                         .clicked()
                     {
                         active.room.pin = Some(member.id);
                         active.room.layout = room::Layout::Speaker;
                     }
-                    if state.host && member.id != state.local && theme::pill(ui, "Remove", pal::PEACH).clicked() {
+                    if state.host && member.id != state.local && theme::pill(ui, "Remove", pal::PEACH()).clicked() {
                         meetings.confirm_remove = Some((member.id, member.name.clone()));
                     }
                 });

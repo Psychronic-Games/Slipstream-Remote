@@ -102,7 +102,7 @@ impl Devices {
 pub(super) fn ui(meetings: &mut Meetings, mut active: Option<&mut Active>, app: &App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     meetings.devices.load(app, &ctx);
-    theme::panel(ui, "Your devices", pal::BLUE, |ui| {
+    theme::panel(ui, "Your devices", pal::BLUE(), |ui| {
         ui.label("Choose your microphone and camera. Your choices are remembered on this device.");
         if meetings.devices.busy() {
             ui.horizontal(|ui| {
@@ -110,11 +110,11 @@ pub(super) fn ui(meetings: &mut Meetings, mut active: Option<&mut Active>, app: 
                 ui.label("Finding devices…");
             });
         }
-        if theme::pill(ui, "Refresh devices", pal::BLUE).clicked() {
+        if theme::pill(ui, "Refresh devices", pal::BLUE()).clicked() {
             meetings.devices.refresh(app, &ctx);
         }
         ui.add_space(10.0);
-        ui.label(RichText::new("Microphone").color(pal::TAN));
+        ui.label(RichText::new("Microphone").color(pal::TAN()));
         let previous = meetings.microphone_device.clone();
         let busy = active.as_ref().is_some_and(|a| a.mic_job.is_some());
         ui.add_enabled_ui(!busy, |ui| {
@@ -133,7 +133,7 @@ pub(super) fn ui(meetings: &mut Meetings, mut active: Option<&mut Active>, app: 
                 });
         });
         if let Some(error) = &meetings.devices.microphone_error {
-            ui.label(RichText::new(error).color(pal::GOLD));
+            ui.label(RichText::new(error).color(pal::GOLD()));
         } else if !meetings.devices.busy() && meetings.devices.microphones.is_empty() {
             ui.label("No microphone was found. Connect one and refresh devices.");
         }
@@ -156,7 +156,7 @@ pub(super) fn ui(meetings: &mut Meetings, mut active: Option<&mut Active>, app: 
             ui.label("You will join with your microphone muted.");
         }
         ui.add_space(14.0);
-        ui.label(RichText::new("Camera").color(pal::TAN));
+        ui.label(RichText::new("Camera").color(pal::TAN()));
         let previous = meetings.camera_index;
         let busy = active.as_ref().is_some_and(|a| a.video_job.is_some());
         ui.add_enabled_ui(!busy && !meetings.devices.cameras.is_empty(), |ui| {
@@ -171,7 +171,7 @@ pub(super) fn ui(meetings: &mut Meetings, mut active: Option<&mut Active>, app: 
                 });
         });
         if let Some(error) = &meetings.devices.camera_error {
-            ui.label(RichText::new(error).color(pal::GOLD));
+            ui.label(RichText::new(error).color(pal::GOLD()));
         } else if !meetings.devices.busy() && meetings.devices.cameras.is_empty() {
             ui.label("No camera was found. Connect one and refresh devices.");
         }
@@ -192,7 +192,7 @@ pub(super) fn ui(meetings: &mut Meetings, mut active: Option<&mut Active>, app: 
         #[cfg(target_os = "android")]
         if let Some(a) = active.as_ref()
             && a.source == Source::Camera
-            && theme::pill(ui, "Torch", pal::GOLD)
+            && theme::pill(ui, "Torch", pal::GOLD())
                 .on_hover_text("Toggle the rear camera's light, when available")
                 .clicked()
         {

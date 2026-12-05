@@ -235,6 +235,8 @@ try {
                 'discovery' => $relays ? slip_discovery() : null,
                 'motd' => ($station['motd'] ?? '') !== '' ? $station['motd'] : null,
                 'org' => ($station['org'] ?? '') !== '' ? $station['org'] : null,
+                // The station's look, which its apps take unless they have their own.
+                'theme' => slip_theme(),
                 'public_relays' => (bool)($station['public_relays'] ?? true),
                 'approve_links' => (bool)($station['approve_links'] ?? false),
                 'inventory' => slip_access_key() !== null,

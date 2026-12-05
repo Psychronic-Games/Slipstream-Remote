@@ -590,7 +590,7 @@ impl FileManager {
             }
             files.handle_messages(&rt, &ctx);
             let desktop = class == egui::ViewportClass::Deferred;
-            let (body, close) = theme::tool_frame(ui, &format!("File transfer · {host}"), desktop, pal::ORANGE);
+            let (body, close) = theme::tool_frame(ui, &format!("File transfer · {host}"), desktop, pal::ORANGE());
             if close || ui.input(|i| i.viewport().close_requested()) {
                 files.open = false;
                 theme::dismiss_tool_viewport(&ctx, desktop);
@@ -600,7 +600,7 @@ impl FileManager {
             if connected {
                 files.ensure_started(&rt, &ctx);
             } else {
-                ui.label(RichText::new("Remote host unavailable · reconnect to continue").color(pal::GOLD));
+                ui.label(RichText::new("Remote host unavailable · reconnect to continue").color(pal::GOLD()));
             }
             ui.add_enabled_ui(connected, |ui| files.contents(ui, &rt));
             let dropped = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect::<Vec<_>>());
@@ -611,7 +611,7 @@ impl FileManager {
                 && target.is_some()
                 && let Some(rect) = files.remote.rect
             {
-                theme::brackets(ui.painter(), rect, pal::ORANGE, 18.0);
+                theme::brackets(ui.painter(), rect, pal::ORANGE(), 18.0);
             }
             if !dropped.is_empty() {
                 if connected && let Some(target) = target {
@@ -664,7 +664,7 @@ impl FileManager {
                 return;
             }
             files.handle_messages(&rt, &ctx);
-            let (body, close) = theme::tool_frame(ui, &format!("Transfers · {host}"), desktop, pal::ORANGE);
+            let (body, close) = theme::tool_frame(ui, &format!("Transfers · {host}"), desktop, pal::ORANGE());
             if close || ctx.input(|i| i.viewport().close_requested()) {
                 files.progress_open = false;
                 theme::dismiss_tool_viewport(&ctx, desktop);
@@ -672,7 +672,7 @@ impl FileManager {
             }
             let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(body));
             ui.horizontal(|ui| {
-                if theme::pill(ui, "Files", pal::BLUE)
+                if theme::pill(ui, "Files", pal::BLUE())
                     .on_hover_text("Open the full file browser and transfer history")
                     .clicked()
                 {
@@ -697,15 +697,15 @@ impl FileManager {
                         let total = job.total.load(Ordering::Relaxed);
                         let done = job.done.load(Ordering::Relaxed);
                         let (status, color) = match &state {
-                            JobState::Preparing => ("PREPARING", pal::GOLD),
-                            JobState::Running if total > 0 && done >= total => ("CONFIRMING", pal::GOLD),
-                            JobState::Running => (if job.upload { "SENDING" } else { "RECEIVING" }, pal::BLUE),
-                            JobState::Done(_) => ("COMPLETE", pal::GREEN),
-                            JobState::Failed(_) => ("FAILED", pal::RED),
-                            JobState::Cancelled => ("CANCELLED", pal::DIM),
+                            JobState::Preparing => ("PREPARING", pal::GOLD()),
+                            JobState::Running if total > 0 && done >= total => ("CONFIRMING", pal::GOLD()),
+                            JobState::Running => (if job.upload { "SENDING" } else { "RECEIVING" }, pal::BLUE()),
+                            JobState::Done(_) => ("COMPLETE", pal::GREEN()),
+                            JobState::Failed(_) => ("FAILED", pal::RED()),
+                            JobState::Cancelled => ("CANCELLED", pal::DIM()),
                         };
                         egui::Frame::new()
-                            .fill(pal::BG)
+                            .fill(pal::BG())
                             .stroke(egui::Stroke::new(1.0, color.gamma_multiply(0.5)))
                             .corner_radius(8.0)
                             .inner_margin(10.0)
@@ -716,7 +716,7 @@ impl FileManager {
                                     entry_icon(ui.painter(), icon, false);
                                     ui.add(
                                         egui::Label::new(
-                                            RichText::new(&job.label).font(theme::body(16.0)).color(pal::TEXT),
+                                            RichText::new(&job.label).font(theme::body(16.0)).color(pal::TEXT()),
                                         )
                                         .truncate(),
                                     );
@@ -734,7 +734,7 @@ impl FileManager {
                                         egui::Label::new(
                                             RichText::new(format!("To: {destination}"))
                                                 .font(theme::mono(12.0))
-                                                .color(pal::DIM),
+                                                .color(pal::DIM()),
                                         )
                                         .truncate(),
                                     )
@@ -745,7 +745,7 @@ impl FileManager {
                                         ui.label(
                                             RichText::new("Resolving destination and preparing files…")
                                                 .small()
-                                                .color(pal::DIM),
+                                                .color(pal::DIM()),
                                         );
                                     }
                                     JobState::Running => {
@@ -756,16 +756,16 @@ impl FileManager {
                                             human_size(total),
                                             fraction * 100.0
                                         );
-                                        theme::progress(ui, fraction, ui.available_width(), pal::BLUE, &text);
+                                        theme::progress(ui, fraction, ui.available_width(), pal::BLUE(), &text);
                                     }
                                     JobState::Done(message) => {
-                                        ui.label(RichText::new(message).small().color(pal::GREEN));
+                                        ui.label(RichText::new(message).small().color(pal::GREEN()));
                                     }
                                     JobState::Failed(message) => {
-                                        ui.label(RichText::new(message).small().color(pal::RED));
+                                        ui.label(RichText::new(message).small().color(pal::RED()));
                                     }
                                     JobState::Cancelled => {
-                                        ui.label(RichText::new("Transfer cancelled").small().color(pal::DIM));
+                                        ui.label(RichText::new("Transfer cancelled").small().color(pal::DIM()));
                                     }
                                 }
                             });
@@ -830,7 +830,7 @@ impl FileManager {
                     ui,
                     &mut self.local,
                     "This computer",
-                    pal::BLUE,
+                    pal::BLUE(),
                     "local",
                     self.show_hidden,
                     &Loader { rt, remote: None },
@@ -840,13 +840,13 @@ impl FileManager {
                 ui.set_width(mid_w);
                 ui.add_space(pane_h / 2.0 - 60.0);
                 ui.add_enabled_ui(!self.local.selected.is_empty() && self.remote.listing.is_some(), |ui| {
-                    send = theme::transfer_pill(ui, "Send", pal::ORANGE, true)
+                    send = theme::transfer_pill(ui, "Send", pal::ORANGE(), true)
                         .on_hover_text("Copy the selected files to the remote folder")
                         .clicked();
                 });
                 ui.add_space(6.0);
                 ui.add_enabled_ui(!self.remote.selected.is_empty() && self.local.listing.is_some(), |ui| {
-                    receive = theme::transfer_pill(ui, "Receive", pal::BLUE, false)
+                    receive = theme::transfer_pill(ui, "Receive", pal::BLUE(), false)
                         .on_hover_text("Copy the selected remote files here")
                         .clicked();
                 });
@@ -864,7 +864,7 @@ impl FileManager {
                     ui,
                     &mut self.remote,
                     &title,
-                    pal::ORANGE,
+                    pal::ORANGE(),
                     "remote",
                     self.show_hidden,
                     &Loader { rt, remote: Some(&self.fs) },
@@ -898,7 +898,7 @@ impl FileManager {
         {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("TRANSFERS").font(theme::display(16.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("TRANSFERS").font(theme::display(16.0)).color(pal::LAVENDER()));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.small_button("Clear finished").clicked() {
                         self.jobs.retain(|j| j.is_active());
@@ -916,7 +916,7 @@ impl FileManager {
                         );
                         match &state {
                             JobState::Preparing => {
-                                ui.label(RichText::new("preparing…").color(pal::DIM));
+                                ui.label(RichText::new("preparing…").color(pal::DIM()));
                             }
                             JobState::Running => {
                                 let total = job.total.load(Ordering::Relaxed);
@@ -924,7 +924,7 @@ impl FileManager {
                                     ui,
                                     job.fraction(),
                                     ui.available_width() - 200.0,
-                                    if job.upload { pal::ORANGE } else { pal::BLUE },
+                                    if job.upload { pal::ORANGE() } else { pal::BLUE() },
                                     &format!(
                                         "{} / {}",
                                         human_size(job.done.load(Ordering::Relaxed)),
@@ -933,13 +933,13 @@ impl FileManager {
                                 );
                             }
                             JobState::Done(m) => {
-                                ui.label(RichText::new(format!("✔ {m}")).color(pal::GREEN));
+                                ui.label(RichText::new(format!("✔ {m}")).color(pal::GREEN()));
                             }
                             JobState::Failed(e) => {
-                                ui.label(RichText::new(format!("✘ {e}")).color(pal::RED));
+                                ui.label(RichText::new(format!("✘ {e}")).color(pal::RED()));
                             }
                             JobState::Cancelled => {
-                                ui.label(RichText::new("cancelled").color(pal::DIM));
+                                ui.label(RichText::new("cancelled").color(pal::DIM()));
                             }
                         }
                         if job.is_active() {
@@ -960,7 +960,7 @@ impl FileManager {
 /// emoji font. Shapes stay crisp at the current display scale.
 pub(super) fn entry_icon(p: &egui::Painter, rect: Rect, folder: bool) {
     let at = |x, y| rect.min + vec2(x, y);
-    let color = if folder { pal::GOLD } else { pal::BLUE };
+    let color = if folder { pal::GOLD() } else { pal::BLUE() };
     let stroke = egui::Stroke::new(1.4, color);
     if folder {
         p.rect_filled(
@@ -1048,7 +1048,7 @@ fn pane_ui(
     }
     ui.push_id(("sort", id), |ui| {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("SORT").font(theme::mono(11.0)).color(pal::DIM));
+            ui.label(RichText::new("SORT").font(theme::mono(11.0)).color(pal::DIM()));
             for (field, label) in [(SortField::Name, "Name"), (SortField::Modified, "Modified")] {
                 let active = pane.sort.field == field;
                 let label = if active {
@@ -1056,9 +1056,10 @@ fn pane_ui(
                 } else {
                     label.into()
                 };
-                let button = egui::Button::new(RichText::new(label).color(if active { pal::BG } else { pal::TEXT }))
-                    .fill(if active { color } else { Color32::from_rgb(18, 22, 38) })
-                    .corner_radius(6.0);
+                let button =
+                    egui::Button::new(RichText::new(label).color(if active { pal::BG() } else { pal::TEXT() }))
+                        .fill(if active { color } else { theme::pal::shade(18, 22, 38) })
+                        .corner_radius(6.0);
                 if ui.add(button).on_hover_text("Click to sort; click again to reverse. Folders stay first.").clicked()
                 {
                     pane.sort.choose(field);
@@ -1067,13 +1068,13 @@ fn pane_ui(
         })
     });
     if let Some(e) = &pane.error {
-        ui.label(RichText::new(e).color(pal::RED));
+        ui.label(RichText::new(e).color(pal::RED()));
     }
     if pane.rows_key != Some((show_hidden, pane.sort)) {
         pane.rows = pane.listing.as_ref().map(|l| sorted_rows(&l.entries, show_hidden, pane.sort)).unwrap_or_default();
         pane.rows_key = Some((show_hidden, pane.sort));
     }
-    let frame = egui::Frame::new().fill(Color32::from_rgb(4, 6, 12)).corner_radius(6.0).inner_margin(4.0);
+    let frame = egui::Frame::new().fill(theme::pal::shade(4, 6, 12)).corner_radius(6.0).inner_margin(4.0);
     // Room for the "N items" line below, measured: a guess that came out
     // short made the window grow by the difference every frame.
     let footer = ui.text_style_height(&egui::TextStyle::Small) + 2.0 * ui.spacing().item_spacing.y;
@@ -1082,7 +1083,7 @@ fn pane_ui(
         ui.set_min_size(vec2(ui.available_width(), list_h));
         ui.set_max_height(list_h);
         if pane.loading && pane.listing.is_none() {
-            ui.label(RichText::new("Loading…").color(pal::DIM));
+            ui.label(RichText::new("Loading…").color(pal::DIM()));
             return;
         }
         let Some(listing) = &pane.listing else { return };
@@ -1103,7 +1104,7 @@ fn pane_ui(
                     if selected {
                         p.rect_filled(rect, 4.0, color.gamma_multiply(0.35));
                     } else if resp.hovered() {
-                        p.rect_filled(rect, 4.0, Color32::from_rgb(18, 22, 38));
+                        p.rect_filled(rect, 4.0, theme::pal::shade(18, 22, 38));
                     }
                     let icon_rect = Rect::from_min_size(rect.left_center() + vec2(3.0, -16.0), vec2(32.0, 32.0));
                     let previewable = !e.is_dir && slipstream_session::preview::supported(&e.name);
@@ -1116,11 +1117,11 @@ fn pane_ui(
                     let galley = p.layout(
                         e.name.clone(),
                         theme::body(15.0),
-                        if e.is_dir { pal::TAN } else { pal::TEXT },
+                        if e.is_dir { pal::TAN() } else { pal::TEXT() },
                         name_w,
                     );
                     let name_rect = Rect::from_min_size(rect.left_top() + vec2(42.0, 0.0), vec2(name_w, 18.0));
-                    p.with_clip_rect(name_rect).galley(name_rect.min, galley, pal::TEXT);
+                    p.with_clip_rect(name_rect).galley(name_rect.min, galley, pal::TEXT());
                     let details = Rect::from_min_max(rect.min + vec2(42.0, 19.0), rect.max);
                     if !e.is_dir {
                         p.with_clip_rect(details).text(
@@ -1128,7 +1129,7 @@ fn pane_ui(
                             Align2::LEFT_TOP,
                             human_size(e.size),
                             theme::mono(11.0),
-                            pal::BLUE,
+                            pal::BLUE(),
                         );
                     }
                     p.with_clip_rect(details).text(
@@ -1136,7 +1137,7 @@ fn pane_ui(
                         Align2::RIGHT_TOP,
                         short_date(e.modified),
                         theme::mono(11.0),
-                        pal::DIM,
+                        pal::DIM(),
                     );
                     if previewable {
                         resp.clone().on_hover_ui(|ui| pane.previews.hover(ui, i));
@@ -1180,7 +1181,7 @@ fn pane_ui(
                 format!("{n} selected · {}", human_size(bytes))
             })
             .small()
-            .color(pal::DIM),
+            .color(pal::DIM()),
         );
     }
     nav

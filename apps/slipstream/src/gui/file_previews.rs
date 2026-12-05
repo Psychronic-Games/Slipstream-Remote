@@ -110,7 +110,7 @@ impl PreviewCache {
             let p = ui.painter();
             match preview {
                 Preview::Image(texture) => {
-                    p.rect_filled(rect, 3.0, Color32::from_rgb(22, 26, 38));
+                    p.rect_filled(rect, 3.0, theme::pal::shade(22, 26, 38));
                     let size = texture.size_vec2();
                     let scale = (rect.width() / size.x).min(rect.height() / size.y);
                     p.image(
@@ -122,7 +122,7 @@ impl PreviewCache {
                     p.rect_stroke(
                         rect,
                         3.0,
-                        egui::Stroke::new(1.0, pal::BLUE.gamma_multiply(0.5)),
+                        egui::Stroke::new(1.0, pal::BLUE().gamma_multiply(0.5)),
                         egui::StrokeKind::Inside,
                     );
                     return true;
@@ -131,7 +131,7 @@ impl PreviewCache {
                     entry_icon(p, Rect::from_center_size(rect.center(), vec2(20.0, 20.0)), false);
                     // A little actual page content replaces the generic data lines.
                     let page = Rect::from_min_size(rect.min + vec2(11.0, 10.0), vec2(12.0, 13.0));
-                    p.rect_filled(page, 0.0, Color32::from_rgb(4, 6, 12));
+                    p.rect_filled(page, 0.0, theme::pal::shade(4, 6, 12));
                     for (line, text) in text.lines().take(5).enumerate() {
                         let text: String = text.chars().take(8).collect();
                         p.with_clip_rect(page).text(
@@ -139,7 +139,7 @@ impl PreviewCache {
                             egui::Align2::LEFT_TOP,
                             text,
                             theme::mono(2.4),
-                            pal::BLUE,
+                            pal::BLUE(),
                         );
                     }
                     return true;
@@ -182,8 +182,10 @@ impl PreviewCache {
                         .map(|line| line.chars().take(100).collect::<String>())
                         .collect::<Vec<_>>()
                         .join("\n");
-                    ui.add(egui::Label::new(egui::RichText::new(text).font(theme::mono(12.0)).color(pal::TEXT)).wrap());
-                    ui.label(egui::RichText::new("Text preview · first 8 KB").small().color(pal::DIM));
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(text).font(theme::mono(12.0)).color(pal::TEXT())).wrap(),
+                    );
+                    ui.label(egui::RichText::new("Text preview · first 8 KB").small().color(pal::DIM()));
                 }
                 Preview::Missing => {}
             }

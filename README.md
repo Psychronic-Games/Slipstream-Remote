@@ -231,6 +231,6 @@ protocol, the latency control loop and the platform backends.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Bundled fonts (Antonio, Barlow Semi Condensed,
+MIT — see [LICENSE](LICENSE). Bundled fonts (Antonio, Barlow Semi Condensed, VT323,
 Share Tech Mono) are under the SIL Open Font License 1.1; see
 `apps/slipstream/assets/fonts/`.

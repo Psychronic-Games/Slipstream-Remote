@@ -927,9 +927,9 @@ impl Link {
             } else {
                 Rect::from_min_max(pos2(body.right() - chat_w, body.top()), body.max)
             };
-            ui.painter().rect_filled(chat_rect, 0.0, pal::PANEL);
+            ui.painter().rect_filled(chat_rect, 0.0, pal::PANEL());
             let mut child = ui.new_child(UiBuilder::new().max_rect(chat_rect.shrink(12.0)));
-            theme::header(&mut child, "Subspace chat", pal::LAVENDER);
+            theme::header(&mut child, "Subspace chat", pal::LAVENDER());
             child.add_space(6.0);
             let cmds = self.cmds.clone();
             let names = home::ChatNames { me: &self.local_name, them: &self.info.host_name };
@@ -989,14 +989,14 @@ impl Link {
             if at.elapsed().as_secs() < 6 {
                 let p = ui.painter();
                 let pos = pos2(video_area.center().x, video_area.bottom() - 40.0);
-                let g = p.layout(n.clone(), theme::body(17.0), pal::TEXT, (video_area.width() - 56.0).max(120.0));
+                let g = p.layout(n.clone(), theme::body(17.0), pal::TEXT(), (video_area.width() - 56.0).max(120.0));
                 let r = Rect::from_center_size(
                     pos - vec2(0.0, (g.size().y - 20.0).max(0.0) / 2.0),
                     g.size() + vec2(32.0, 14.0),
                 );
-                p.rect_filled(r, 14.0, pal::PANEL.gamma_multiply(0.95));
-                p.rect_stroke(r, 14.0, egui::Stroke::new(1.0, pal::GOLD), egui::StrokeKind::Inside);
-                p.galley(r.min + vec2(16.0, 7.0), g, pal::TEXT);
+                p.rect_filled(r, 14.0, pal::PANEL().gamma_multiply(0.95));
+                p.rect_stroke(r, 14.0, egui::Stroke::new(1.0, pal::GOLD()), egui::StrokeKind::Inside);
+                p.galley(r.min + vec2(16.0, 7.0), g, pal::TEXT());
                 ctx.request_repaint_after(std::time::Duration::from_millis(500));
             } else {
                 self.notice = None;
@@ -1039,13 +1039,19 @@ impl Link {
         if hovering && pane_target.is_none() && screen_pos.is_some() {
             let p = ui.painter();
             p.rect_filled(video_area, 0.0, Color32::BLACK.gamma_multiply(0.45));
-            p.text(video_area.center(), Align2::CENTER_CENTER, "DROP TO SEND", theme::display_bold(42.0), pal::ORANGE);
+            p.text(
+                video_area.center(),
+                Align2::CENTER_CENTER,
+                "DROP TO SEND",
+                theme::display_bold(42.0),
+                pal::ORANGE(),
+            );
             p.text(
                 video_area.center() + vec2(0.0, 40.0),
                 Align2::CENTER_CENTER,
                 "Open remote folder or Desktop · files and folders",
                 theme::body(17.0),
-                pal::TAN,
+                pal::TAN(),
             );
         }
         if dropped.is_empty() {
@@ -1088,13 +1094,15 @@ impl Link {
                 let rect = sc.view.rect(fit, area);
                 sc.video_fit = Some(fit);
                 sc.video_rect = Some(rect);
+                // No theme glass over someone's desktop.
+                theme::clear_glass(ui.ctx());
                 // Zoomed in, the picture runs past the area.
                 painter.with_clip_rect(area).add(egui_wgpu::Callback::new_paint_callback(
                     rect,
                     video::VideoCallback { stream: tab, serial, frame },
                 ));
                 if self.captured && !sc.fullscreen && !touch_ui() {
-                    theme::brackets(painter, rect.intersect(area).shrink(4.0), pal::ORANGE.gamma_multiply(0.8), 22.0);
+                    theme::brackets(painter, rect.intersect(area).shrink(4.0), pal::ORANGE().gamma_multiply(0.8), 22.0);
                 }
             }
             None => {
@@ -1107,11 +1115,11 @@ impl Link {
                         Align2::CENTER_CENTER,
                         format!("SCREEN {}", sc.display + 1),
                         theme::display_bold(30.0),
-                        pal::ORANGE,
+                        pal::ORANGE(),
                     );
                     painter.text(area.center() + vec2(0.0, 18.0), Align2::CENTER_CENTER,
                         "That computer shows one screen at a time · click to show this one, or update Slipstream there to see them together",
-                        theme::body(15.0), pal::TAN);
+                        theme::body(15.0), pal::TAN());
                     let clicked = ui
                         .ctx()
                         .input(|i| i.pointer.any_click() && i.pointer.interact_pos().is_some_and(|p| area.contains(p)));
@@ -1124,13 +1132,13 @@ impl Link {
                     ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
                     return;
                 }
-                theme::spinner(painter, area.center() - vec2(0.0, 40.0), 26.0, pal::CYAN, t);
+                theme::spinner(painter, area.center() - vec2(0.0, 40.0), 26.0, pal::CYAN(), t);
                 painter.text(
                     area.center() + vec2(0.0, 10.0),
                     Align2::CENTER_CENTER,
                     "AWAITING SIGNAL",
                     theme::display_bold(30.0),
-                    pal::ORANGE,
+                    pal::ORANGE(),
                 );
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
             }
@@ -1163,7 +1171,7 @@ impl Link {
             let pos = pos2(rect.center().x, rect.top() + 28.0);
             let g = p.layout_no_wrap(label.into(), theme::display(16.0), Color32::BLACK);
             let r = Rect::from_center_size(pos, g.size() + vec2(28.0, 10.0));
-            p.rect_filled(r, r.height() / 2.0, pal::ORANGE.gamma_multiply(0.9));
+            p.rect_filled(r, r.height() / 2.0, pal::ORANGE().gamma_multiply(0.9));
             p.galley(r.min + vec2(14.0, 5.0), g, Color32::BLACK);
         }
 
@@ -1350,7 +1358,7 @@ impl Link {
         }
         if let Some((at, progress)) = sc.touch.pressing(Instant::now()) {
             let r = 26.0;
-            p.circle_stroke(at, r, egui::Stroke::new(3.0, pal::DIM.gamma_multiply(0.6)));
+            p.circle_stroke(at, r, egui::Stroke::new(3.0, pal::DIM().gamma_multiply(0.6)));
             let steps = 32;
             let end = (progress.clamp(0.0, 1.0) * steps as f32) as usize;
             let arc: Vec<_> = (0..=end)
@@ -1360,15 +1368,15 @@ impl Link {
                 })
                 .collect();
             if arc.len() > 1 {
-                p.add(egui::Shape::line(arc, egui::Stroke::new(4.0, pal::GOLD)));
+                p.add(egui::Shape::line(arc, egui::Stroke::new(4.0, pal::GOLD())));
             }
         }
         if touch_ui() && sc.view.zoomed() {
             let chip = Rect::from_min_size(pos2(area.right() - 76.0, area.top() + 10.0), vec2(64.0, 30.0));
             let resp = ui.interact(chip, ui.scope_id().with(("fit", sc.display)), Sense::click());
-            p.rect_filled(chip, 15.0, pal::PANEL.gamma_multiply(0.9));
-            p.rect_stroke(chip, 15.0, egui::Stroke::new(1.0, pal::BLUE), egui::StrokeKind::Inside);
-            p.text(chip.center(), Align2::CENTER_CENTER, "FIT", theme::display(16.0), pal::BLUE);
+            p.rect_filled(chip, 15.0, pal::PANEL().gamma_multiply(0.9));
+            p.rect_stroke(chip, 15.0, egui::Stroke::new(1.0, pal::BLUE()), egui::StrokeKind::Inside);
+            p.text(chip.center(), Align2::CENTER_CENTER, "FIT", theme::display(16.0), pal::BLUE());
             if resp.clicked() {
                 sc.view = touch::View::default();
             }
@@ -1378,7 +1386,7 @@ impl Link {
     /// Phones: special keys above the soft keyboard. Ctrl, Alt, Shift and
     /// Win latch for the next key or typed letter.
     fn key_bar(&mut self, ui: &mut Ui, sc: &mut Screen, bar: Rect) {
-        ui.painter().rect_filled(bar, 0.0, pal::PANEL);
+        ui.painter().rect_filled(bar, 0.0, pal::PANEL());
         let mut child = ui.new_child(
             UiBuilder::new().max_rect(bar.shrink2(vec2(6.0, 4.0))).layout(Layout::left_to_right(Align::Center)),
         );
@@ -1402,7 +1410,7 @@ impl Link {
                     [("Ctrl", "ControlLeft"), ("Alt", "AltLeft"), ("Shift", "ShiftLeft"), ("Win", "MetaLeft")];
                 for (label, code) in modifiers {
                     let on = sc.latched.contains(&code);
-                    if theme::pill_sized(ui, label, if on { pal::GOLD } else { pal::VIOLET }, vec2(54.0, 32.0))
+                    if theme::pill_sized(ui, label, if on { pal::GOLD() } else { pal::VIOLET() }, vec2(54.0, 32.0))
                         .clicked()
                     {
                         if on {
@@ -1431,7 +1439,7 @@ impl Link {
                     if theme::pill_sized(
                         ui,
                         label,
-                        pal::BLUE,
+                        pal::BLUE(),
                         vec2(if label.chars().count() > 2 { 58.0 } else { 40.0 }, 32.0),
                     )
                     .clicked()
@@ -1440,7 +1448,7 @@ impl Link {
                     }
                 }
                 for n in 1..=12 {
-                    if theme::pill_sized(ui, &format!("F{n}"), pal::LAVENDER, vec2(44.0, 32.0)).clicked() {
+                    if theme::pill_sized(ui, &format!("F{n}"), pal::LAVENDER(), vec2(44.0, 32.0)).clicked() {
                         self.press_latched(sc, F_KEYS[n - 1]);
                     }
                 }
@@ -1478,23 +1486,23 @@ impl Link {
     fn toolbar(&mut self, ui: &mut Ui, sc: &mut Screen, bar: Rect, t: f64, rail_width: Option<f32>) -> TabAction {
         let mut action = TabAction::None;
         let painter = ui.painter().clone();
-        painter.rect_filled(bar, 0.0, pal::BG);
+        painter.rect_filled(bar, 0.0, pal::BG());
         let rail = rail_width.unwrap_or(0.0);
         if rail_width.is_some() {
             let turn = Rect::from_min_max(bar.min, pos2(bar.left() + rail.max(36.0) + 32.0, bar.bottom()));
-            painter.rect_filled(turn, egui::CornerRadius { nw: 32, ..Default::default() }, pal::ORANGE);
+            painter.rect_filled(turn, egui::CornerRadius { nw: 32, ..Default::default() }, pal::ORANGE());
             painter.text(
                 pos2(turn.right() - 17.0, turn.center().y),
                 Align2::CENTER_CENTER,
                 "LINK",
                 theme::display_bold(14.0),
-                pal::BG,
+                pal::BG(),
             );
         } else {
             painter.rect_filled(
                 Rect::from_min_size(bar.min + vec2(8.0, 6.0), vec2(36.0, bar.height() - 12.0)),
                 egui::CornerRadius { nw: 10, sw: 10, ..Default::default() },
-                pal::ORANGE,
+                pal::ORANGE(),
             );
         }
         let ctx = ui.ctx().clone();
@@ -1510,7 +1518,7 @@ impl Link {
         // Right side first, so the buttons know how much room is left.
         let mut right = ui.new_child(UiBuilder::new().max_rect(inner).layout(Layout::right_to_left(Align::Center)));
         right.spacing_mut().item_spacing.x = 4.0;
-        if theme::console_button(&mut right, if tight { "" } else { "End link" }, pal::RED, Icon::End, false)
+        if theme::console_button(&mut right, if tight { "" } else { "End link" }, pal::RED(), Icon::End, false)
             .on_hover_text("End this link")
             .clicked()
         {
@@ -1524,7 +1532,7 @@ impl Link {
         let quality = theme::console_button(
             &mut right,
             if tight { "" } else { PRESETS[self.preset].0 },
-            pal::BLUE,
+            pal::BLUE(),
             Icon::Performance,
             true,
         )
@@ -1575,7 +1583,7 @@ impl Link {
         }
 
         let back_tip = format!("Back to the Bridge (the link with {} keeps running)", self.info.host_name);
-        if theme::console_button(ui, if icon_only_back { "" } else { "Bridge" }, pal::PEACH, Icon::Back, false)
+        if theme::console_button(ui, if icon_only_back { "" } else { "Bridge" }, pal::PEACH(), Icon::Back, false)
             .on_hover_text(back_tip)
             .clicked()
         {
@@ -1593,7 +1601,7 @@ impl Link {
                 } else {
                     "Pop out"
                 },
-                pal::BLUE,
+                pal::BLUE(),
                 Icon::Window,
                 false,
             )
@@ -1610,7 +1618,7 @@ impl Link {
 
         if self.info.displays.len() > 1 {
             let screens =
-                theme::console_button(ui, if tight { "" } else { "Screens" }, pal::VIOLET, Icon::Screens, true);
+                theme::console_button(ui, if tight { "" } else { "Screens" }, pal::VIOLET(), Icon::Screens, true);
             theme::console_menu(&screens).show(|ui| self.screens_menu(ui));
             screens.on_hover_text("The remote computer's screens: each ticked one has a tab of its own");
         }
@@ -1624,7 +1632,7 @@ impl Link {
             } else {
                 "Full"
             },
-            pal::BLUE,
+            pal::BLUE(),
             if sc.fullscreen { Icon::Window } else { Icon::Fullscreen },
             false,
         )
@@ -1634,18 +1642,18 @@ impl Link {
             self.toggle_fullscreen(sc, &ctx);
         }
 
-        let keys = theme::console_button(ui, if tool_labels { "Keys" } else { "" }, pal::LAVENDER, Icon::Keys, true);
+        let keys = theme::console_button(ui, if tool_labels { "Keys" } else { "" }, pal::LAVENDER(), Icon::Keys, true);
         theme::console_menu(&keys).show(|ui| self.keys_menu(ui));
 
         let chat_label = if self.unread { "Chat ◆" } else { "Chat" };
-        if theme::console_button(ui, if tool_labels { chat_label } else { "" }, pal::LAVENDER, Icon::Chat, false)
+        if theme::console_button(ui, if tool_labels { chat_label } else { "" }, pal::LAVENDER(), Icon::Chat, false)
             .on_hover_text(chat_label)
             .clicked()
         {
             self.show_chat = !self.show_chat;
         }
         if self.info.capabilities.file_transfer
-            && theme::console_button(ui, if tool_labels { "Files" } else { "" }, pal::GOLD, Icon::Files, false)
+            && theme::console_button(ui, if tool_labels { "Files" } else { "" }, pal::GOLD(), Icon::Files, false)
                 .on_hover_text("Browse and transfer files")
                 .clicked()
         {
@@ -1662,11 +1670,13 @@ impl Link {
         let (label, color, tip) = match (can_hear, self.audio) {
             (false, _) => (
                 "Sound",
-                pal::DIM,
+                pal::DIM(),
                 "That computer doesn't share its sound (not supported there yet, or switched off in its Config)",
             ),
-            (true, true) => ("Sound", pal::GOLD, "Playing the remote computer's sound. Click to mute"),
-            (true, false) => ("Muted", pal::LAVENDER.gamma_multiply(0.6), "Click to hear the remote computer's sound"),
+            (true, true) => ("Sound", pal::GOLD(), "Playing the remote computer's sound. Click to mute"),
+            (true, false) => {
+                ("Muted", pal::LAVENDER().gamma_multiply(0.6), "Click to hear the remote computer's sound")
+            }
         };
         let sound = ui
             .add_enabled(can_hear, |ui: &mut egui::Ui| {
@@ -1686,7 +1696,7 @@ impl Link {
         }
 
         // Tools: privacy mode, port forwarding. Gold while privacy is on.
-        let tools_color = if self.privacy { pal::GOLD } else { pal::LAVENDER };
+        let tools_color = if self.privacy { pal::GOLD() } else { pal::LAVENDER() };
         let tools = theme::console_button(ui, if tool_labels { "Tools" } else { "" }, tools_color, Icon::Tools, true);
         theme::console_menu(&tools).show(|ui| self.tools_menu(ui));
 
@@ -1704,7 +1714,8 @@ impl Link {
         let mut action = TabAction::None;
         let mut right = ui.new_child(UiBuilder::new().max_rect(inner).layout(Layout::right_to_left(Align::Center)));
         right.spacing_mut().item_spacing.x = 4.0;
-        if theme::console_button(&mut right, "", pal::RED, Icon::End, false).on_hover_text("End this link").clicked() {
+        if theme::console_button(&mut right, "", pal::RED(), Icon::End, false).on_hover_text("End this link").clicked()
+        {
             self.send(ViewerCmd::Disconnect);
             action = TabAction::Close;
         }
@@ -1713,7 +1724,7 @@ impl Link {
             self.stats_readout(ui, if touch_ui() { Detail::Fps } else { Detail::Compact }, t)
         });
         if !touch_ui() {
-            let quality = theme::console_button(&mut right, "", pal::BLUE, Icon::Performance, true)
+            let quality = theme::console_button(&mut right, "", pal::BLUE(), Icon::Performance, true)
                 .on_hover_text(format!("Picture quality · {}", PRESETS[self.preset].0));
             theme::console_menu(&quality).show(|ui| self.quality_menu(ui));
         }
@@ -1721,21 +1732,21 @@ impl Link {
         let mut left = ui.new_child(UiBuilder::new().max_rect(left_rect).layout(Layout::left_to_right(Align::Center)));
         left.set_clip_rect(left_rect.expand2(vec2(0.0, 8.0)));
         left.spacing_mut().item_spacing.x = 4.0;
-        if theme::console_button(&mut left, "", pal::PEACH, Icon::Back, false).clicked() {
+        if theme::console_button(&mut left, "", pal::PEACH(), Icon::Back, false).clicked() {
             self.release_keyboard();
             action = TabAction::Bridge;
         }
         let console = theme::console_button(
             &mut left,
             if left_rect.width() < 300.0 { "" } else { "Console" },
-            if self.unread { pal::GOLD } else { pal::LAVENDER },
+            if self.unread { pal::GOLD() } else { pal::LAVENDER() },
             Icon::Console,
             true,
         );
         theme::console_menu(&console).show(|ui| {
             ui.set_min_width(230.0);
             if sc.fullscreen || touch_ui() {
-                ui.label(RichText::new(self.info.host_name.to_uppercase()).font(theme::display_bold(18.0)).color(pal::TAN));
+                ui.label(RichText::new(self.info.host_name.to_uppercase()).font(theme::display_bold(18.0)).color(pal::TAN()));
                 ui.separator();
             }
             if !ctx.embed_viewports() && ui.button(if sc.detached {"Dock in main console"} else {"Open in separate window"}).clicked() {
@@ -1744,10 +1755,10 @@ impl Link {
                 ui.close();
             }
             if self.info.displays.len() > 1 {
-                ui.label(RichText::new("SCREEN").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("SCREEN").font(theme::display(15.0)).color(pal::LAVENDER()));
                 ui.horizontal_wrapped(|ui| {
                     for d in self.wanted_displays() {
-                        let color = if d == sc.display { pal::GOLD } else { pal::VIOLET };
+                        let color = if d == sc.display { pal::GOLD() } else { pal::VIOLET() };
                         if theme::pill(ui, &format!("{}", d + 1), color).clicked() {
                             action = TabAction::Screen(d);
                             ui.close();
@@ -1796,7 +1807,7 @@ impl Link {
             if theme::console_button(
                 &mut left,
                 "",
-                if sc.keyboard { pal::GOLD } else { pal::LAVENDER },
+                if sc.keyboard { pal::GOLD() } else { pal::LAVENDER() },
                 Icon::Keys,
                 false,
             )
@@ -1815,7 +1826,7 @@ impl Link {
             } else {
                 (Icon::Touch, "Touch: tap where you want to click, hold to right-click. Tap for trackpad.")
             };
-            if theme::console_button(&mut left, "", pal::BLUE, icon, false).on_hover_text(tip).clicked() {
+            if theme::console_button(&mut left, "", pal::BLUE(), icon, false).on_hover_text(tip).clicked() {
                 self.toggle_trackpad();
             }
         }
@@ -1868,7 +1879,7 @@ impl Link {
         ui.label(
             RichText::new("Each ticked screen has a tab: drag one out to see it in a window of its own")
                 .small()
-                .color(pal::DIM),
+                .color(pal::DIM()),
         );
     }
 
@@ -1994,14 +2005,15 @@ impl Link {
         }
         let Some(action) = self.power_confirm else { return };
         let (mut go, mut cancel) = (false, false);
-        theme::modal("restart-remote", pal::RED).show(ctx, |ui| {
+        theme::modal("restart-remote", pal::RED()).show(ctx, |ui| {
             ui.set_width(theme::dialog_width(ctx, 420.0));
-            cancel = theme::window_header_with_close(ui, &format!("{}?", action.label()), pal::RED, pal::BLUE).close;
+            cancel =
+                theme::window_header_with_close(ui, &format!("{}?", action.label()), pal::RED(), pal::BLUE()).close;
             ui.label(format!("{} restarts in a few seconds. Unsaved work there is lost.", self.info.host_name));
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                go = theme::pill(ui, action.label(), pal::RED).clicked();
-                cancel |= theme::pill(ui, "Cancel", pal::BLUE).clicked();
+                go = theme::pill(ui, action.label(), pal::RED()).clicked();
+                cancel |= theme::pill(ui, "Cancel", pal::BLUE()).clicked();
             });
         });
         if go {
@@ -2124,27 +2136,27 @@ impl Link {
         let mut refresh = false;
         let state = self.sysinfo.lock().unwrap().clone();
         let title = format!("System · {}", self.info.host_name);
-        theme::window("sysinfo", pal::GOLD)
+        theme::window("sysinfo", pal::GOLD())
             .id(egui::Id::unique(("sysinfo", self.id)))
             .collapsible(false)
             .default_pos(ctx.content_rect().min + vec2(24.0, 60.0))
             .default_width(680.0)
             .default_height((ctx.content_rect().height() - 150.0).clamp(300.0, 700.0))
             .show(ctx, |ui| {
-                let chrome = theme::window_header(ui, &title, pal::GOLD);
+                let chrome = theme::window_header(ui, &title, pal::GOLD());
                 if chrome.close {
                     open = false;
                 }
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("PUBLIC IP").font(theme::display(16.0)).color(pal::LAVENDER))
+                    ui.label(RichText::new("PUBLIC IP").font(theme::display(16.0)).color(pal::LAVENDER()))
                         .on_hover_text("The remote computer's outbound internet address, observed by ipify over HTTPS. VPN, proxy or NAT routing may affect this address. Cached for up to one minute.");
                     match &self.public_ip {
                         Some(Ok(address)) => {
-                            ui.label(RichText::new(address.to_string()).monospace().color(pal::BLUE));
-                            if theme::pill_sized(ui,"Copy IP",pal::BLUE,vec2(74.0,26.0)).clicked() { ui.ctx().copy_text(address.to_string()); }
+                            ui.label(RichText::new(address.to_string()).monospace().color(pal::BLUE()));
+                            if theme::pill_sized(ui,"Copy IP",pal::BLUE(),vec2(74.0,26.0)).clicked() { ui.ctx().copy_text(address.to_string()); }
                         },
-                        Some(Err(error)) => { ui.label(RichText::new("Unavailable").color(pal::DIM)).on_hover_text(error); },
-                        None => { ui.label(RichText::new("Looking up from the remote computer…").color(pal::DIM)); },
+                        Some(Err(error)) => { ui.label(RichText::new("Unavailable").color(pal::DIM())).on_hover_text(error); },
+                        None => { ui.label(RichText::new("Looking up from the remote computer…").color(pal::DIM())); },
                     }
                     if self.public_ip_rx.is_some() { ui.spinner(); }
                 });
@@ -2153,23 +2165,23 @@ impl Link {
                     None => {
                         ui.horizontal(|ui| {
                             ui.spinner();
-                            ui.label(RichText::new("Asking the remote computer…").color(pal::DIM));
+                            ui.label(RichText::new("Asking the remote computer…").color(pal::DIM()));
                         });
                     }
                     Some(Err(e)) => {
-                        ui.label(RichText::new(e).color(pal::RED));
+                        ui.label(RichText::new(e).color(pal::RED()));
                     }
                     Some(Ok(sections)) => {
                         ui.horizontal(|ui| {
-                            if theme::pill(ui, "Refresh", pal::BLUE).clicked() {
+                            if theme::pill(ui, "Refresh", pal::BLUE()).clicked() {
                                 refresh = true;
                             }
-                            if theme::pill(ui, "Copy all", pal::LAVENDER).on_hover_text("As text, e.g. for a ticket").clicked() {
+                            if theme::pill(ui, "Copy all", pal::LAVENDER()).on_hover_text("As text, e.g. for a ticket").clicked() {
                                 let public = match &self.public_ip { Some(Ok(ip)) => ip.to_string(), Some(Err(_)) => "Unavailable".into(), None => "Looking up…".into() };
                                 ui.ctx().copy_text(format!("{}\nPublic IP: {public}\n",sysinfo_text(&self.info.host_name, sections)));
                                 self.notice = Some(("System information copied".into(), Instant::now()));
                             }
-                            ui.label(RichText::new("Live: use, memory and temperatures update every 3 s").small().color(pal::DIM));
+                            ui.label(RichText::new("Live: use, memory and temperatures update every 3 s").small().color(pal::DIM()));
                         });
                         ui.add_space(6.0);
                         // A new scroll area per answer, so it starts at the top
@@ -2199,16 +2211,16 @@ impl Link {
                                 let label_w = (longest + 2.0).min(width * 0.4).max(60.0);
                                 ui.spacing_mut().item_spacing.y = 5.0;
                                 for s in sections {
-                                    ui.label(RichText::new(s.title.to_uppercase()).font(theme::display(16.0)).color(pal::LAVENDER));
+                                    ui.label(RichText::new(s.title.to_uppercase()).font(theme::display(16.0)).color(pal::LAVENDER()));
                                     for (k, v) in &s.rows {
                                         ui.horizontal_top(|ui| {
                                             ui.spacing_mut().item_spacing.x = gap;
                                             ui.allocate_ui_with_layout(vec2(label_w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                                                 ui.set_width(label_w);
-                                                ui.add(egui::Label::new(RichText::new(k).color(pal::DIM)).wrap());
+                                                ui.add(egui::Label::new(RichText::new(k).color(pal::DIM())).wrap());
                                             });
                                             ui.allocate_ui_with_layout(vec2((width - label_w - gap).max(60.0), 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-                                                ui.add(egui::Label::new(RichText::new(v).color(pal::TEXT)).wrap());
+                                                ui.add(egui::Label::new(RichText::new(v).color(pal::TEXT())).wrap());
                                             });
                                         });
                                     }
@@ -2239,14 +2251,14 @@ impl Link {
         let mut open = true;
         let mut close: Option<usize> = None;
         let mut add = false;
-        theme::window("port-forwarding", pal::GOLD)
+        theme::window("port-forwarding", pal::GOLD())
             // One per link: they'd share position and field state otherwise.
             .id(egui::Id::unique(("port-forwarding", self.id)))
             .collapsible(false)
             .resizable(false)
             .default_width(460.0)
             .show(ctx, |ui| {
-                let chrome = theme::window_header(ui, "Port forwarding", pal::GOLD);
+                let chrome = theme::window_header(ui, "Port forwarding", pal::GOLD());
                 if chrome.close {
                     open = false;
                 }
@@ -2255,14 +2267,14 @@ impl Link {
                         "A port on this computer that reaches a service as {} sees it: its own (localhost) or another machine on its network.",
                         self.info.host_name
                     ))
-                    .color(pal::DIM),
+                    .color(pal::DIM()),
                 );
                 ui.add_space(6.0);
                 for (i, t) in self.tunnels.iter().enumerate() {
                     let st = t.status();
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("127.0.0.1:{} → {}:{}", t.local_port, t.host, t.port)).font(theme::mono(16.0)).color(pal::TAN));
-                        ui.label(RichText::new(format!("{} open · {} so far", st.active, st.total)).color(pal::DIM));
+                        ui.label(RichText::new(format!("127.0.0.1:{} → {}:{}", t.local_port, t.host, t.port)).font(theme::mono(16.0)).color(pal::TAN()));
+                        ui.label(RichText::new(format!("{} open · {} so far", st.active, st.total)).color(pal::DIM()));
                         if ui.small_button("Copy").on_hover_text("Copy the local address").clicked() {
                             ui.ctx().copy_text(format!("127.0.0.1:{}", t.local_port));
                         }
@@ -2271,7 +2283,7 @@ impl Link {
                         }
                     });
                     if let Some(e) = st.last_error {
-                        ui.label(RichText::new(e).small().color(pal::RED));
+                        ui.label(RichText::new(e).small().color(pal::RED()));
                     }
                 }
                 if !self.tunnels.is_empty() {
@@ -2285,15 +2297,15 @@ impl Link {
                     ui.add(theme::text_input(host).align(egui::Align2::LEFT_CENTER).hint_text("localhost").desired_width(130.0));
                     ui.label(":");
                     ui.add(theme::text_input(port).align(egui::Align2::LEFT_CENTER).hint_text("3389").desired_width(60.0));
-                    add = theme::pill(ui, "Forward", pal::GOLD).clicked();
+                    add = theme::pill(ui, "Forward", pal::GOLD()).clicked();
                 });
                 if let Some(e) = &self.tunnel_error {
-                    ui.label(RichText::new(e).color(pal::RED));
+                    ui.label(RichText::new(e).color(pal::RED()));
                 }
                 ui.label(
                     RichText::new("Example: local port 13389 → localhost : 3389, then open Remote Desktop to 127.0.0.1:13389.")
                         .small()
-                        .color(pal::DIM),
+                        .color(pal::DIM()),
                 );
                 chrome.footer(ui);
             });
@@ -2335,7 +2347,7 @@ impl Link {
             theme::glide(ui, "mbps", s.kbps / 1000.0),
             theme::glide(ui, "rtt", s.rtt_ms),
         );
-        let path = if s.relayed { ("RELAY", pal::GOLD) } else { ("DIRECT", pal::GREEN) };
+        let path = if s.relayed { ("RELAY", pal::GOLD()) } else { ("DIRECT", pal::GREEN()) };
         // A still screen streams at a few dozen kbit/s: "0.0 MBPS" told
         // nothing, so below 1 Mbit/s it's kbit/s.
         let (rate, rate_unit) =
@@ -2386,7 +2398,7 @@ impl Link {
             Detail::Compact => format!("{fps:>3.0} FPS · {rtt:>3.0} MS"),
             Detail::Full => format!("{fps:>3.0} FPS · {rate:>4} {rate_unit} · {rtt:>3.0} MS"),
         };
-        ui.label(RichText::new(text).font(theme::mono(15.0)).color(pal::BLUE)).on_hover_text(&details);
+        ui.label(RichText::new(text).font(theme::mono(15.0)).color(pal::BLUE())).on_hover_text(&details);
         let activity = self.files.lock().unwrap().activity();
         if let Some((n, frac)) = activity {
             let r = ui
@@ -2398,7 +2410,7 @@ impl Link {
                             "⇅".into()
                         })
                         .font(theme::mono(14.0))
-                        .color(pal::GOLD),
+                        .color(pal::GOLD()),
                     )
                     .frame(false),
                 )
@@ -2409,11 +2421,11 @@ impl Link {
         }
         // The lamp shows the path when the label is left out.
         let lamp = if self.closed.is_some() {
-            pal::RED
+            pal::RED()
         } else if compact {
             path.1
         } else {
-            pal::GREEN
+            pal::GREEN()
         };
         let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
         theme::lamp(ui.painter(), r.center(), lamp, t);
@@ -2423,12 +2435,12 @@ impl Link {
     fn closed_overlay(&mut self, ui: &mut Ui, area: Rect, reason: &str) -> Option<TabAction> {
         let progress = self.reconnect.as_ref().map(|r| r.progress.lock().unwrap().clone());
         let recovering = progress.is_some();
-        let color = if recovering { pal::BLUE } else { pal::RED };
+        let color = if recovering { pal::BLUE() } else { pal::RED() };
         let painter = ui.painter();
         painter.rect_filled(area, 0.0, Color32::BLACK.gamma_multiply(0.75));
         let panel = Rect::from_center_size(area.center(), vec2((area.width() - 24.0).clamp(260.0, 560.0), 240.0));
         theme::glow(painter, panel, 16.0, color, 1.0);
-        painter.rect_filled(panel, 16.0, pal::PANEL);
+        painter.rect_filled(panel, 16.0, pal::PANEL());
         let mut child = ui.new_child(UiBuilder::new().max_rect(panel.shrink(20.0)));
         let ui = &mut child;
         theme::header(ui, if recovering { "Re-establishing link" } else { "Link terminated" }, color);
@@ -2436,25 +2448,25 @@ impl Link {
         ui.label(RichText::new(reason).font(theme::body(17.0)));
         if let Some(progress) = progress {
             ui.add_space(8.0);
-            ui.label(RichText::new(progress).color(pal::BLUE));
+            ui.label(RichText::new(progress).color(pal::BLUE()));
             ui.label(
                 RichText::new("Retrying for up to two minutes. Transfers are not resumed automatically.")
                     .small()
-                    .color(pal::DIM),
+                    .color(pal::DIM()),
             );
         }
         ui.add_space(16.0);
         let mut out = None;
         ui.horizontal_wrapped(|ui| {
             if recovering {
-                if theme::pill(ui, "Cancel reconnect", pal::ORANGE).clicked() {
+                if theme::pill(ui, "Cancel reconnect", pal::ORANGE()).clicked() {
                     tracing::info!(peer=%self.peer,"automatic reconnect canceled");
                     self.reconnect = None;
                 }
-            } else if theme::pill(ui, "Reconnect", pal::ORANGE).clicked() {
+            } else if theme::pill(ui, "Reconnect", pal::ORANGE()).clicked() {
                 self.reconnect_requested = true;
             }
-            if theme::pill(ui, "End link", pal::RED).clicked() {
+            if theme::pill(ui, "End link", pal::RED()).clicked() {
                 out = Some(TabAction::Close);
             }
         });

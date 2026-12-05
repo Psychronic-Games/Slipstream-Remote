@@ -142,8 +142,8 @@ impl Report {
         let mut collect = false;
         let mut save = false;
         let mut status_send = None;
-        theme::window("support-report",pal::BLUE).id(egui::Id::unique(("support-report",source.id))).default_width(680.0).show(ctx,|ui| {
-            let chrome=theme::window_header(ui,"Support report / status",pal::BLUE);open = !chrome.close;
+        theme::window("support-report",pal::BLUE()).id(egui::Id::unique(("support-report",source.id))).default_width(680.0).show(ctx,|ui| {
+            let chrome=theme::window_header(ui,"Support report / status",pal::BLUE());open = !chrome.close;
             egui::ScrollArea::vertical().id_salt("support-report-body")
                 .max_height((ctx.content_rect().height() - 130.0).max(180.0))
                 .show(ui, |ui| {
@@ -162,9 +162,9 @@ impl Report {
                     if ui.add_enabled(enabled,egui::Button::new("Clear status")).clicked(){status_send=Some(String::new());}
                     if self.status_rx.is_some(){ui.spinner();}
                 });
-                ui.label(RichText::new("The host can dismiss the message or stop support. This message does not approve a change or run a command.").small().color(pal::DIM));
+                ui.label(RichText::new("The host can dismiss the message or stop support. This message does not approve a change or run a command.").small().color(pal::DIM()));
             });
-            ui.label(RichText::new(format!("{} · {}",source.host,if source.connected {"Connected"}else{"Link interrupted; retained data"})).color(pal::LAVENDER));
+            ui.label(RichText::new(format!("{} · {}",source.host,if source.connected {"Connected"}else{"Link interrupted; retained data"})).color(pal::LAVENDER()));
             ui.label("Collect inventory, review the report, then copy it or save a new local folder. Chat, credentials and raw logs are excluded.");
             ui.horizontal_wrapped(|ui| {
                 collect=ui.add_enabled(source.connected && self.fetch.is_none(),egui::Button::new("Collect / refresh inventory")).clicked();
@@ -173,7 +173,7 @@ impl Report {
             });
             ui.label("Technician notes");ui.add(theme::text_area(&mut self.notes).desired_rows(3).desired_width(f32::INFINITY).char_limit(8000));
             ui.add_enabled_ui(source.frame.is_some(),|ui| {ui.checkbox(&mut self.screenshot,"Include the latest received remote-screen image (screen.png)");});
-            if self.screenshot {ui.label(RichText::new("The screenshot may contain sensitive on-screen information. Check the remote screen before saving; it may be the last frame from an interrupted link.").small().color(pal::GOLD));}
+            if self.screenshot {ui.label(RichText::new("The screenshot may contain sensitive on-screen information. Check the remote screen before saving; it may be the last frame from an interrupted link.").small().color(pal::GOLD()));}
             let text=self.text(&source);
             egui::CollapsingHeader::new("Review report text").default_open(true).show(ui,|ui| {
                 egui::ScrollArea::vertical().id_salt("report-preview").max_height(270.0).show(ui,|ui| {let mut view=text.as_str();ui.add(theme::text_area(&mut view).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace));});
@@ -185,7 +185,7 @@ impl Report {
             ui.add(theme::text_input(&mut self.directory).desired_width(f32::INFINITY));
             save=ui.add_enabled(self.save.is_none() && self.fetch.is_none() && self.inventory.is_some(),egui::Button::new("Save report folder")).clicked();
             if self.save.is_some(){ui.spinner();}
-            if let Some(result)=&self.notice {match result {Ok(s)=>{ui.label(RichText::new(s).color(pal::GREEN));},Err(e)=>{ui.label(RichText::new(e).color(pal::RED));}}}
+            if let Some(result)=&self.notice {match result {Ok(s)=>{ui.label(RichText::new(s).color(pal::GREEN()));},Err(e)=>{ui.label(RichText::new(e).color(pal::RED()));}}}
             });
             chrome.footer(ui);
         });

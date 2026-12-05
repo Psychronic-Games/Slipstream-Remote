@@ -9,25 +9,124 @@ use eframe::egui::{
     Sense, Shadow, Shape, Stroke, Ui, Vec2, epaint::PathShape, pos2, vec2,
 };
 
+/// The looks the app can have. LCARS is the console it was drawn as;
+/// Wasteland is the stations' green phosphor terminal (see `pal` and
+/// [`set`]). What a theme changes: the palette, the typefaces, how round
+/// corners are ([`radius`]) and the glass over the window ([`glass`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Theme {
+    #[default]
+    Lcars,
+    Wasteland,
+}
+
+impl Theme {
+    pub const ALL: [Theme; 2] = [Theme::Lcars, Theme::Wasteland];
+
+    /// The name settings and stations use for it.
+    pub fn key(self) -> &'static str {
+        match self {
+            Theme::Lcars => "lcars",
+            Theme::Wasteland => "wasteland",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Theme::Lcars => "LCARS",
+            Theme::Wasteland => "Wasteland",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Theme> {
+        Theme::ALL.into_iter().find(|t| t.key() == key)
+    }
+}
+
+static THEME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// The theme in use.
+pub fn current() -> Theme {
+    Theme::ALL[THEME.load(std::sync::atomic::Ordering::Relaxed) as usize % Theme::ALL.len()]
+}
+
+/// The theme to use: the app's own choice (`chosen`, a key; empty follows
+/// the station), else the station's, else LCARS.
+pub fn resolve(chosen: &str, station: Option<&str>) -> Theme {
+    Theme::from_key(chosen).or_else(|| station.and_then(Theme::from_key)).unwrap_or_default()
+}
+
+/// Switches the theme (fonts and styles are installed again). True if it changed.
+pub fn set(ctx: &egui::Context, theme: Theme) -> bool {
+    if theme == current() {
+        return false;
+    }
+    THEME.store(theme as u8, std::sync::atomic::Ordering::Relaxed);
+    install(ctx);
+    ctx.request_repaint();
+    true
+}
+
+/// A corner radius as the theme has it: a terminal's corners are square.
+pub fn radius(r: f32) -> f32 {
+    match current() {
+        Theme::Lcars => r,
+        Theme::Wasteland => r.min(2.0),
+    }
+}
+
+/// The console's colours, as the theme in use has them. The names are
+/// LCARS's: in other themes each is the colour that plays its part
+/// (`ORANGE` the main accent, `TEXT` the lettering, `GOLD` warnings…).
+#[allow(non_snake_case)]
 pub mod pal {
     use eframe::egui::Color32;
 
-    pub const BG: Color32 = Color32::from_rgb(2, 3, 8);
-    pub const PANEL: Color32 = Color32::from_rgb(8, 11, 20);
-    pub const ORANGE: Color32 = Color32::from_rgb(255, 153, 0);
-    pub const PEACH: Color32 = Color32::from_rgb(255, 170, 120);
-    pub const TAN: Color32 = Color32::from_rgb(255, 204, 153);
-    pub const GOLD: Color32 = Color32::from_rgb(255, 204, 102);
-    pub const LAVENDER: Color32 = Color32::from_rgb(204, 153, 204);
-    pub const VIOLET: Color32 = Color32::from_rgb(153, 119, 221);
-    pub const PERIWINKLE: Color32 = Color32::from_rgb(153, 153, 255);
-    pub const BLUE: Color32 = Color32::from_rgb(153, 204, 255);
-    pub const CYAN: Color32 = Color32::from_rgb(80, 220, 255);
-    pub const RED: Color32 = Color32::from_rgb(255, 85, 85);
-    pub const GREEN: Color32 = Color32::from_rgb(102, 255, 170);
-    pub const TEXT: Color32 = Color32::from_rgb(255, 214, 170);
-    pub const DIM: Color32 = Color32::from_rgb(110, 120, 150);
-    pub const GRID: Color32 = Color32::from_rgb(14, 30, 48);
+    use super::Theme;
+
+    macro_rules! palette {
+        ($($name:ident: $lcars:expr, $wasteland:expr;)*) => {$(
+            pub fn $name() -> Color32 {
+                let (r, g, b): (u8, u8, u8) = match super::current() {
+                    Theme::Lcars => $lcars,
+                    Theme::Wasteland => $wasteland,
+                };
+                Color32::from_rgb(r, g, b)
+            }
+        )*};
+    }
+
+    palette! {
+        BG: (2, 3, 8), (3, 10, 5);
+        PANEL: (8, 11, 20), (7, 18, 9);
+        ORANGE: (255, 153, 0), (26, 255, 122);
+        PEACH: (255, 170, 120), (107, 231, 156);
+        TAN: (255, 204, 153), (166, 255, 200);
+        GOLD: (255, 204, 102), (255, 194, 77);
+        LAVENDER: (204, 153, 204), (107, 231, 156);
+        VIOLET: (153, 119, 221), (76, 186, 120);
+        PERIWINKLE: (153, 153, 255), (88, 216, 144);
+        BLUE: (153, 204, 255), (102, 255, 166);
+        CYAN: (80, 220, 255), (109, 255, 176);
+        RED: (255, 85, 85), (255, 123, 110);
+        GREEN: (102, 255, 170), (125, 255, 90);
+        TEXT: (255, 214, 170), (166, 255, 200);
+        DIM: (110, 120, 150), (76, 186, 120);
+        GRID: (14, 30, 48), (15, 42, 24);
+    }
+
+    /// A fixed dark or grey of the LCARS console, as the theme has it: the
+    /// same lightness in the theme's own hue.
+    pub fn shade(r: u8, g: u8, b: u8) -> Color32 {
+        match super::current() {
+            Theme::Lcars => Color32::from_rgb(r, g, b),
+            Theme::Wasteland => {
+                let light = (r as f32 * 0.299 + g as f32 * 0.587 + b as f32 * 0.114) / 255.0;
+                let v = |share: f32| ((light * share).min(1.0) * 255.0).round() as u8;
+                Color32::from_rgb(v(0.62), v(1.32), v(0.82))
+            }
+        }
+    }
 }
 
 pub const ANTONIO: &str = "antonio";
@@ -56,6 +155,8 @@ pub const FONT_ANTONIO_BOLD: &[u8] = include_bytes!("../../assets/fonts/Antonio-
 pub const FONT_BARLOW: &[u8] = include_bytes!("../../assets/fonts/BarlowSemiCondensed-Regular.ttf");
 pub const FONT_BARLOW_SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/BarlowSemiCondensed-SemiBold.ttf");
 pub const FONT_MONO: &[u8] = include_bytes!("../../assets/fonts/ShareTechMono-Regular.ttf");
+/// Wasteland's display face (SIL OFL): a terminal's own lettering.
+pub const FONT_VT323: &[u8] = include_bytes!("../../assets/fonts/VT323-Regular.ttf");
 
 pub fn install(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
@@ -67,6 +168,13 @@ pub fn install(ctx: &egui::Context) {
     add(&mut fonts, "Barlow", FONT_BARLOW);
     add(&mut fonts, "Barlow-SemiBold", FONT_BARLOW_SEMIBOLD);
     add(&mut fonts, "ShareTechMono", FONT_MONO);
+    // VT323 is small for its size; brought up to sit with the other faces.
+    let vt323 = FontData::from_static(FONT_VT323).tweak(egui::FontTweak { scale: 1.22, ..Default::default() });
+    fonts.font_data.insert("VT323".into(), vt323.into());
+    // A terminal's text is its monospace, a little smaller: it runs wider
+    // than the console's condensed face, in layouts drawn for that one.
+    let terminal = FontData::from_static(FONT_MONO).tweak(egui::FontTweak { scale: 0.88, ..Default::default() });
+    fonts.font_data.insert("Terminal".into(), terminal.into());
 
     // Keep egui's defaults as fallbacks for symbols and emoji.
     let fallback_prop = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
@@ -76,11 +184,18 @@ pub fn install(ctx: &egui::Context) {
         v.extend(rest.iter().cloned());
         v
     };
-    fonts.families.insert(FontFamily::Proportional, with("Barlow", &fallback_prop));
+    // The families keep their names in every theme (the display faces are
+    // "antonio" throughout the code); a theme chooses what they are.
+    let (text, face, face_bold) = match current() {
+        Theme::Lcars => ("Barlow", "Antonio-Regular", "Antonio-Bold"),
+        Theme::Wasteland => ("Terminal", "VT323", "VT323"),
+    };
+    fonts.families.insert(FontFamily::Proportional, with(text, &fallback_prop));
     fonts.families.insert(FontFamily::Monospace, with("ShareTechMono", &fallback_mono));
-    fonts.families.insert(FontFamily::Name(ANTONIO.into()), with("Antonio-Regular", &fallback_prop));
-    fonts.families.insert(FontFamily::Name(ANTONIO_BOLD.into()), with("Antonio-Bold", &fallback_prop));
+    fonts.families.insert(FontFamily::Name(ANTONIO.into()), with(face, &fallback_prop));
+    fonts.families.insert(FontFamily::Name(ANTONIO_BOLD.into()), with(face_bold, &fallback_prop));
     ctx.set_fonts(fonts);
+    install_finish(ctx);
 
     // The console look is always dark. egui keeps separate dark and light
     // styles and follows the OS by default, so pin dark mode and style both:
@@ -102,20 +217,20 @@ pub fn install(ctx: &egui::Context) {
 
         let v = &mut style.visuals;
         *v = egui::Visuals::dark();
-        v.panel_fill = pal::BG;
-        v.window_fill = pal::PANEL;
-        v.extreme_bg_color = Color32::from_rgb(4, 6, 12);
-        v.faint_bg_color = pal::PANEL;
-        v.override_text_color = Some(pal::TEXT);
-        v.hyperlink_color = pal::CYAN;
-        v.selection.bg_fill = pal::ORANGE.gamma_multiply(0.45);
-        v.selection.stroke = Stroke::new(1.0, pal::ORANGE);
-        v.text_cursor.stroke = Stroke::new(2.0, pal::ORANGE);
-        v.window_stroke = Stroke::new(1.0, pal::VIOLET.gamma_multiply(0.6));
-        v.window_corner_radius = CornerRadius::same(18);
-        v.window_shadow = Shadow { offset: [0, 0], blur: 24, spread: 0, color: pal::VIOLET.gamma_multiply(0.25) };
+        v.panel_fill = pal::BG();
+        v.window_fill = pal::PANEL();
+        v.extreme_bg_color = pal::shade(4, 6, 12);
+        v.faint_bg_color = pal::PANEL();
+        v.override_text_color = Some(pal::TEXT());
+        v.hyperlink_color = pal::CYAN();
+        v.selection.bg_fill = pal::ORANGE().gamma_multiply(0.45);
+        v.selection.stroke = Stroke::new(1.0, pal::ORANGE());
+        v.text_cursor.stroke = Stroke::new(2.0, pal::ORANGE());
+        v.window_stroke = Stroke::new(1.0, pal::VIOLET().gamma_multiply(0.6));
+        v.window_corner_radius = CornerRadius::same(radius(18.0) as u8);
+        v.window_shadow = Shadow { offset: [0, 0], blur: 24, spread: 0, color: pal::VIOLET().gamma_multiply(0.25) };
         v.popup_shadow = v.window_shadow;
-        let r = CornerRadius::same(6);
+        let r = CornerRadius::same(radius(6.0) as u8);
         for w in [
             &mut v.widgets.noninteractive,
             &mut v.widgets.inactive,
@@ -125,16 +240,16 @@ pub fn install(ctx: &egui::Context) {
         ] {
             w.corner_radius = r;
         }
-        v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, pal::GRID);
-        v.widgets.inactive.bg_fill = Color32::from_rgb(16, 20, 34);
-        v.widgets.inactive.weak_bg_fill = Color32::from_rgb(16, 20, 34);
-        v.widgets.inactive.bg_stroke = Stroke::new(1.0, pal::VIOLET.gamma_multiply(0.5));
-        v.widgets.hovered.bg_fill = Color32::from_rgb(28, 30, 52);
-        v.widgets.hovered.weak_bg_fill = Color32::from_rgb(28, 30, 52);
-        v.widgets.hovered.bg_stroke = Stroke::new(1.5, pal::ORANGE);
-        v.widgets.active.bg_fill = pal::ORANGE.gamma_multiply(0.6);
-        v.widgets.active.bg_stroke = Stroke::new(2.0, pal::ORANGE);
-        v.widgets.open.bg_fill = Color32::from_rgb(28, 30, 52);
+        v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, pal::GRID());
+        v.widgets.inactive.bg_fill = pal::shade(16, 20, 34);
+        v.widgets.inactive.weak_bg_fill = pal::shade(16, 20, 34);
+        v.widgets.inactive.bg_stroke = Stroke::new(1.0, pal::VIOLET().gamma_multiply(0.5));
+        v.widgets.hovered.bg_fill = pal::shade(28, 30, 52);
+        v.widgets.hovered.weak_bg_fill = pal::shade(28, 30, 52);
+        v.widgets.hovered.bg_stroke = Stroke::new(1.5, pal::ORANGE());
+        v.widgets.active.bg_fill = pal::ORANGE().gamma_multiply(0.6);
+        v.widgets.active.bg_stroke = Stroke::new(2.0, pal::ORANGE());
+        v.widgets.open.bg_fill = pal::shade(28, 30, 52);
         // Console scrollbars: a wide rounded bar like the frames' rails
         // (lavender, orange while hovered or dragged) on a dark track,
         // instead of egui's thin grey strip. The handle takes the widgets'
@@ -153,10 +268,87 @@ pub fn install(ctx: &egui::Context) {
             interact_background_opacity: 1.0,
             ..egui::style::ScrollStyle::solid()
         };
-        v.widgets.inactive.fg_stroke = Stroke::new(1.5, pal::LAVENDER);
-        v.widgets.hovered.fg_stroke = Stroke::new(1.5, pal::ORANGE);
-        v.widgets.active.fg_stroke = Stroke::new(2.0, pal::ORANGE);
+        v.widgets.inactive.fg_stroke = Stroke::new(1.5, pal::LAVENDER());
+        v.widgets.hovered.fg_stroke = Stroke::new(1.5, pal::ORANGE());
+        v.widgets.active.fg_stroke = Stroke::new(2.0, pal::ORANGE());
     });
+}
+
+/// What a theme does to a finished frame, in every window: Wasteland
+/// squares every corner (a terminal has no pills) and lays its glass over
+/// the window. Installed once per context.
+fn install_finish(ctx: &egui::Context) {
+    let installed = egui::Id::unique("theme-finish-installed");
+    if ctx.data(|d| d.get_temp::<bool>(installed).unwrap_or(false)) {
+        return;
+    }
+    ctx.data_mut(|d| d.insert_temp(installed, true));
+    ctx.on_end_pass("theme", std::sync::Arc::new(|ui: &mut egui::Ui| finish_frame(ui.ctx())));
+}
+
+fn finish_frame(ctx: &egui::Context) {
+    if current() != Theme::Wasteland {
+        return;
+    }
+    let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    layers.push(egui::LayerId::background());
+    ctx.graphics_mut(|graphics| {
+        for layer in layers {
+            let Some(list) = graphics.get_mut(layer) else { continue };
+            for i in 0..list.next_idx().0 {
+                list.mutate_shape(egui::layers::ShapeIdx(i), |clipped| square(&mut clipped.shape));
+            }
+        }
+    });
+    glass(ctx);
+}
+
+/// Square corners, whatever radius a shape was drawn with.
+fn square(shape: &mut egui::Shape) {
+    match shape {
+        egui::Shape::Rect(rect) => {
+            let r = &mut rect.corner_radius;
+            (r.nw, r.ne, r.sw, r.se) = (r.nw.min(2), r.ne.min(2), r.sw.min(2), r.se.min(2));
+        }
+        egui::Shape::Vec(shapes) => shapes.iter_mut().for_each(square),
+        _ => {}
+    }
+}
+
+/// A remote screen is on view in this window: no glass over it this frame
+/// (scanlines across someone's desktop only make it harder to read).
+pub fn clear_glass(ctx: &egui::Context) {
+    let frame = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(("theme-clear-glass", ctx.viewport_id())), frame));
+}
+
+/// Wasteland's glass: faint scanlines over the whole window. One mesh and
+/// a three-pixel texture, repeated; it never takes input.
+fn glass(ctx: &egui::Context) {
+    let cleared = ctx.data(|d| d.get_temp::<u64>(egui::Id::unique(("theme-clear-glass", ctx.viewport_id()))));
+    if cleared == Some(ctx.cumulative_pass_nr()) {
+        return;
+    }
+    let key = egui::Id::unique("theme-glass-texture");
+    let texture = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key)).unwrap_or_else(|| {
+        let line = Color32::from_black_alpha(46);
+        let image = egui::ColorImage::new([1, 3], vec![line, Color32::TRANSPARENT, Color32::TRANSPARENT]);
+        let options = egui::TextureOptions {
+            magnification: egui::TextureFilter::Nearest,
+            minification: egui::TextureFilter::Nearest,
+            wrap_mode: egui::TextureWrapMode::Repeat,
+            mipmap_mode: None,
+        };
+        let texture = ctx.load_texture("theme-glass", image, options);
+        ctx.data_mut(|d| d.insert_temp(key, texture.clone()));
+        texture
+    });
+    let rect = ctx.content_rect();
+    // A line every three screen pixels, whatever the display's scale.
+    let lines = rect.height() * ctx.pixels_per_point() / 3.0;
+    let mut mesh = egui::Mesh::with_texture(texture.id());
+    mesh.add_rect_with_uv(rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, lines)), Color32::WHITE);
+    ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("theme-glass"))).add(mesh);
 }
 
 /// Soft neon halo around a rounded rect.
@@ -227,6 +419,10 @@ pub fn elbow(painter: &egui::Painter, rect: Rect, arm_w: f32, arm_h: f32, corner
 
 /// Concave fillet in the inside corner at `at`, growing toward (+dx, +dy).
 fn fillet(painter: &egui::Painter, at: Pos2, r: f32, dx: f32, dy: f32, color: Color32) {
+    // Square themes have no rounded inside corners.
+    if radius(r) < r {
+        return;
+    }
     let center = pos2(at.x + r * dx, at.y + r * dy);
     let steps = 16;
     let arc: Vec<Pos2> = (0..=steps)
@@ -340,7 +536,7 @@ pub fn progress(ui: &mut Ui, fraction: f32, width: f32, color: Color32, text: &s
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         let r = rect.height() / 2.0;
-        p.rect_filled(rect, r, Color32::from_rgb(16, 20, 34));
+        p.rect_filled(rect, r, pal::shade(16, 20, 34));
         p.rect_stroke(rect, r, Stroke::new(1.0, color.gamma_multiply(0.5)), egui::StrokeKind::Inside);
         let split = rect.left() + rect.width() * fraction.clamp(0.0, 1.0);
         let filled =
@@ -352,7 +548,7 @@ pub fn progress(ui: &mut Ui, fraction: f32, width: f32, color: Color32, text: &s
         let at = rect.center();
         let edge = if fraction > 0.0 { filled.right() } else { rect.left() };
         let light = p.with_clip_rect(Rect::from_min_max(pos2(edge, rect.top()), rect.max).intersect(p.clip_rect()));
-        light.text(at, Align2::CENTER_CENTER, text, font.clone(), pal::TEXT);
+        light.text(at, Align2::CENTER_CENTER, text, font.clone(), pal::TEXT());
         if fraction > 0.0 {
             let dark = p.with_clip_rect(filled.intersect(p.clip_rect()));
             dark.text(at, Align2::CENTER_CENTER, text, font, Color32::BLACK);
@@ -534,12 +730,12 @@ impl ConsoleIcon {
 }
 
 pub fn console_button_width(ui: &Ui, label: &str, menu: bool) -> f32 {
-    let text_w = ui.painter().layout_no_wrap(label.to_uppercase(), display(17.0), pal::BG).size().x;
+    let text_w = ui.painter().layout_no_wrap(label.to_uppercase(), display(17.0), pal::BG()).size().x;
     34.0 + if text_w > 0.0 { 6.0 + text_w } else { 0.0 } + if menu { 12.0 } else { 0.0 }
 }
 
 pub fn console_button(ui: &mut Ui, label: &str, color: Color32, icon: ConsoleIcon, menu: bool) -> Response {
-    let galley = ui.painter().layout_no_wrap(label.to_uppercase(), display(17.0), pal::BG);
+    let galley = ui.painter().layout_no_wrap(label.to_uppercase(), display(17.0), pal::BG());
     let text_w = galley.size().x;
     let width = 16.0 + 18.0 + if text_w > 0.0 { 6.0 + text_w } else { 0.0 } + if menu { 12.0 } else { 0.0 };
     let (rect, response) = ui.allocate_exact_size(vec2(width, 36.0), Sense::click());
@@ -556,13 +752,13 @@ pub fn console_button(ui: &mut Ui, label: &str, color: Color32, icon: ConsoleIco
     let painter = ui.painter();
     painter.rect_filled(rect, 6.0, fill);
     let symbol = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(18.0, 18.0));
-    console_icon(painter, symbol, icon, pal::BG, fill);
-    painter.galley(pos2(symbol.right() + 6.0, rect.center().y - galley.size().y / 2.0), galley, pal::BG);
+    console_icon(painter, symbol, icon, pal::BG(), fill);
+    painter.galley(pos2(symbol.right() + 6.0, rect.center().y - galley.size().y / 2.0), galley, pal::BG());
     if menu {
         let c = pos2(rect.right() - 8.0, rect.center().y);
         painter.add(Shape::line(
             vec![c + vec2(-3.0, -1.5), c + vec2(0.0, 1.5), c + vec2(3.0, -1.5)],
-            Stroke::new(1.5, pal::BG),
+            Stroke::new(1.5, pal::BG()),
         ));
     }
     response.widget_info(|| {
@@ -580,8 +776,8 @@ pub fn console_menu(response: &Response) -> egui::Popup<'_> {
         .width(response.rect.width().max(180.0))
         .frame(
             egui::Frame::new()
-                .fill(pal::PANEL)
-                .stroke(Stroke::new(1.0, pal::VIOLET))
+                .fill(pal::PANEL())
+                .stroke(Stroke::new(1.0, pal::VIOLET()))
                 .corner_radius(6.0)
                 .inner_margin(6),
         )
@@ -594,10 +790,10 @@ pub fn console_menu_style(style: &mut egui::Style) {
     style.spacing.button_padding = if cfg!(target_os = "android") { vec2(10.0, 5.0) } else { vec2(8.0, 3.0) };
     style.spacing.item_spacing = vec2(4.0, 4.0);
     style.spacing.interact_size.y = if cfg!(target_os = "android") { 32.0 } else { 28.0 };
-    style.visuals.override_text_color = Some(pal::BLUE);
-    style.visuals.selection.bg_fill = Color32::from_rgb(24, 44, 64);
-    style.visuals.selection.stroke = Stroke::new(1.0, pal::BLUE);
-    style.visuals.widgets.active.bg_fill = Color32::from_rgb(30, 54, 76);
+    style.visuals.override_text_color = Some(pal::BLUE());
+    style.visuals.selection.bg_fill = pal::shade(24, 44, 64);
+    style.visuals.selection.stroke = Stroke::new(1.0, pal::BLUE());
+    style.visuals.widgets.active.bg_fill = pal::shade(30, 54, 76);
     for widget in [
         &mut style.visuals.widgets.inactive,
         &mut style.visuals.widgets.hovered,
@@ -615,28 +811,28 @@ pub fn chat_body(ui: &Ui, area: Rect) -> Rect {
     let rail = 18.0;
     let elbow = 14.0;
     let band = area.with_max_y(area.top() + 30.0);
-    p.rect_filled(band, CornerRadius { nw: 18, ne: 6, ..Default::default() }, pal::PEACH);
+    p.rect_filled(band, CornerRadius { nw: 18, ne: 6, ..Default::default() }, pal::PEACH());
     let symbol = Rect::from_center_size(pos2(area.left() + 19.0, band.center().y), vec2(18.0, 18.0));
-    console_icon(p, symbol, ConsoleIcon::Chat, pal::BG, pal::PEACH);
+    console_icon(p, symbol, ConsoleIcon::Chat, pal::BG(), pal::PEACH());
     p.with_clip_rect(band.shrink2(vec2(8.0, 0.0))).text(
         pos2(symbol.right() + 8.0, band.center().y),
         Align2::LEFT_CENTER,
         "SUBSPACE COMMS",
         display_bold(18.0),
-        pal::BG,
+        pal::BG(),
     );
     let top = band.bottom();
     let foot_top = area.bottom() - 12.0;
     let middle = top + (foot_top - top) * 0.55;
-    for (y0, y1, color) in [(top, middle - 2.0, pal::PEACH), (middle + 2.0, foot_top, pal::BLUE)] {
+    for (y0, y1, color) in [(top, middle - 2.0, pal::PEACH()), (middle + 2.0, foot_top, pal::BLUE())] {
         p.rect_filled(Rect::from_min_max(pos2(area.left(), y0), pos2(area.left() + rail, y1)), 0.0, color);
     }
     let x = area.left() + rail;
-    p.rect_filled(Rect::from_min_size(pos2(x, top), vec2(elbow, elbow)), 0.0, pal::PEACH);
-    p.circle_filled(pos2(x + elbow, top + elbow), elbow, pal::BG);
-    p.rect_filled(Rect::from_min_size(pos2(x, foot_top - elbow), vec2(elbow, elbow)), 0.0, pal::BLUE);
-    p.circle_filled(pos2(x + elbow, foot_top - elbow), elbow, pal::BG);
-    p.rect_filled(area.with_min_y(foot_top), CornerRadius { sw: 12, se: 6, ..Default::default() }, pal::BLUE);
+    p.rect_filled(Rect::from_min_size(pos2(x, top), vec2(elbow, elbow)), 0.0, pal::PEACH());
+    p.circle_filled(pos2(x + elbow, top + elbow), elbow, pal::BG());
+    p.rect_filled(Rect::from_min_size(pos2(x, foot_top - elbow), vec2(elbow, elbow)), 0.0, pal::BLUE());
+    p.circle_filled(pos2(x + elbow, foot_top - elbow), elbow, pal::BG());
+    p.rect_filled(area.with_min_y(foot_top), CornerRadius { sw: 12, se: 6, ..Default::default() }, pal::BLUE());
     Rect::from_min_max(pos2(x + elbow + 8.0, top + 10.0), area.max - vec2(10.0, 24.0))
 }
 
@@ -829,10 +1025,10 @@ pub fn session_rail_label(p: &egui::Painter, rect: Rect, label: &str) {
     if rect.width() < 12.0 {
         return;
     }
-    p.rect_filled(rect, 6.0, pal::TAN);
+    p.rect_filled(rect, 6.0, pal::TAN());
     if rect.width() > 80.0 {
         let text = rect.shrink2(vec2(10.0, 0.0));
-        p.with_clip_rect(text).text(text.left_center(), Align2::LEFT_CENTER, label, display_bold(17.0), pal::BG);
+        p.with_clip_rect(text).text(text.left_center(), Align2::LEFT_CENTER, label, display_bold(17.0), pal::BG());
     }
 }
 
@@ -846,8 +1042,8 @@ pub fn session_body(full: Rect, toolbar_height: f32) -> Rect {
 /// A dark instrument panel with a quiet blue outline, including on narrow bars.
 pub fn session_stats_frame() -> egui::Frame {
     egui::Frame::new()
-        .fill(pal::PANEL)
-        .stroke(Stroke::new(1.0, pal::BLUE.gamma_multiply(0.45)))
+        .fill(pal::PANEL())
+        .stroke(Stroke::new(1.0, pal::BLUE().gamma_multiply(0.45)))
         .corner_radius(6.0)
         .inner_margin(egui::Margin::symmetric(8, 0))
 }
@@ -865,24 +1061,24 @@ pub fn session_rails(p: &egui::Painter, full: Rect, body: Rect) -> f32 {
     let side = Rect::from_min_max(pos2(left, top), pos2(body.left() - 4.0, bottom));
     let side_p = p.with_clip_rect(side.intersect(p.clip_rect()));
     for (start, end, color) in
-        [(0.0, 0.28, pal::ORANGE), (0.28, 0.5, pal::PEACH), (0.5, 0.78, pal::LAVENDER), (0.78, 1.0, pal::BLUE)]
+        [(0.0, 0.28, pal::ORANGE()), (0.28, 0.5, pal::PEACH()), (0.5, 0.78, pal::LAVENDER()), (0.78, 1.0, pal::BLUE())]
     {
         let segment_top = top + h * start + if start > 0.0 { 4.0 } else { 0.0 };
         side_p.rect_filled(Rect::from_min_max(pos2(left, segment_top), pos2(right, top + h * end)), 0.0, color);
     }
     let elbow = 32.0;
-    side_p.rect_filled(Rect::from_min_size(pos2(right, top), vec2(elbow, elbow)), 0.0, pal::ORANGE);
+    side_p.rect_filled(Rect::from_min_size(pos2(right, top), vec2(elbow, elbow)), 0.0, pal::ORANGE());
     side_p.circle_filled(pos2(right + elbow, top + elbow), elbow, Color32::BLACK);
 
     let foot_top = bottom - 12.0;
-    side_p.rect_filled(Rect::from_min_size(pos2(right, foot_top - elbow), vec2(elbow, elbow)), 0.0, pal::BLUE);
+    side_p.rect_filled(Rect::from_min_size(pos2(right, foot_top - elbow), vec2(elbow, elbow)), 0.0, pal::BLUE());
     side_p.circle_filled(pos2(right + elbow, foot_top - elbow), elbow, Color32::BLACK);
     p.rect_filled(
         Rect::from_min_max(pos2(left, foot_top), full.max),
         CornerRadius { sw: 12, se: 6, ..Default::default() },
-        pal::BLUE,
+        pal::BLUE(),
     );
-    rail_outer_corner(p, pos2(left, bottom), 18.0, pal::BLUE, Color32::BLACK);
+    rail_outer_corner(p, pos2(left, bottom), 18.0, pal::BLUE(), Color32::BLACK);
 
     // A black break separates the right edge from the End Link control.
     let x = full.right() - 8.0;
@@ -890,12 +1086,12 @@ pub fn session_rails(p: &egui::Painter, full: Rect, body: Rect) -> f32 {
     p.rect_filled(
         Rect::from_min_max(pos2(x, top + 12.0), pos2(full.right(), split - 2.0)),
         CornerRadius { nw: 4, ne: 4, ..Default::default() },
-        pal::LAVENDER,
+        pal::LAVENDER(),
     );
     p.rect_filled(
         Rect::from_min_max(pos2(x, split + 2.0), pos2(full.right(), foot_top - 4.0)),
         CornerRadius { sw: 4, se: 4, ..Default::default() },
-        pal::BLUE,
+        pal::BLUE(),
     );
     width
 }
@@ -998,7 +1194,7 @@ fn native_title_bar_inner(ui: &mut Ui, title: &str, linked: bool, workstation: O
     let area = ui.max_rect();
     let square = cfg!(target_os = "android")
         || ui.input(|i| i.viewport().fullscreen == Some(true) || i.viewport().maximized == Some(true));
-    ui.painter().rect_filled(area, if square { 0.0 } else { 18.0 }, pal::BG);
+    ui.painter().rect_filled(area, if square { 0.0 } else { 18.0 }, pal::BG());
     if cfg!(target_os = "android") || ui.input(|i| i.viewport().fullscreen == Some(true)) {
         return area;
     }
@@ -1006,14 +1202,14 @@ fn native_title_bar_inner(ui: &mut Ui, title: &str, linked: bool, workstation: O
     let bar = Rect::from_min_max(area.min + vec2(5.0, 4.0), pos2(area.right() - 5.0, area.top() + 38.0));
     let p = ui.painter();
     if linked {
-        p.rect_filled(bar, CornerRadius { nw: 18, ne: 16, ..Default::default() }, pal::LAVENDER);
+        p.rect_filled(bar, CornerRadius { nw: 18, ne: 16, ..Default::default() }, pal::LAVENDER());
     } else {
-        p.rect_filled(bar, 16.0, pal::PANEL);
-        p.rect_stroke(bar, 16.0, Stroke::new(1.0, pal::VIOLET), egui::StrokeKind::Inside);
+        p.rect_filled(bar, 16.0, pal::PANEL());
+        p.rect_stroke(bar, 16.0, Stroke::new(1.0, pal::VIOLET()), egui::StrokeKind::Inside);
         p.rect_filled(
             Rect::from_min_size(bar.min, vec2(14.0, bar.height())),
             CornerRadius { nw: 16, sw: 16, ..Default::default() },
-            pal::LAVENDER,
+            pal::LAVENDER(),
         );
     }
     let (right, close) = native_window_controls(ui, bar, linked, maximized, true);
@@ -1029,7 +1225,7 @@ fn native_title_bar_inner(ui: &mut Ui, title: &str, linked: bool, workstation: O
             Align2::LEFT_CENTER,
             "SLIPSTREAM REMOTE",
             display(15.0),
-            pal::BG,
+            pal::BG(),
         );
         let host_rect = title_rect.with_min_x(app_rect.right() + 12.0);
         p.with_clip_rect(host_rect).text(
@@ -1037,7 +1233,7 @@ fn native_title_bar_inner(ui: &mut Ui, title: &str, linked: bool, workstation: O
             Align2::CENTER_CENTER,
             workstation.to_uppercase(),
             display_bold(21.0),
-            pal::BG,
+            pal::BG(),
         );
         ui.interact(host_rect, ui.scope_id().with("workstation-title"), Sense::hover()).on_hover_text(workstation);
     } else {
@@ -1046,7 +1242,7 @@ fn native_title_bar_inner(ui: &mut Ui, title: &str, linked: bool, workstation: O
             Align2::LEFT_CENTER,
             title,
             display_bold(17.0),
-            if linked { pal::BG } else { pal::LAVENDER },
+            if linked { pal::BG() } else { pal::LAVENDER() },
         );
     }
     native_window_interactions(ui, area, title_rect, maximized);
@@ -1059,14 +1255,14 @@ fn native_window_controls(ui: &Ui, bar: Rect, linked: bool, maximized: bool, des
     let mut close = false;
     let mut right = bar.right() - 9.0;
     for (symbol, hint, color, command) in [
-        (0, "Close", pal::PEACH, egui::ViewportCommand::Close),
+        (0, "Close", pal::PEACH(), egui::ViewportCommand::Close),
         (
             if maximized { 3 } else { 1 },
             if maximized { "Restore window" } else { "Maximize" },
-            pal::LAVENDER,
+            pal::LAVENDER(),
             egui::ViewportCommand::Maximized(!maximized),
         ),
-        (2, "Minimize", pal::BLUE, egui::ViewportCommand::Minimized(true)),
+        (2, "Minimize", pal::BLUE(), egui::ViewportCommand::Minimized(true)),
     ] {
         if !desktop && symbol != 0 {
             continue;
@@ -1074,13 +1270,13 @@ fn native_window_controls(ui: &Ui, bar: Rect, linked: bool, maximized: bool, des
         let width = 44.0;
         let rect = Rect::from_min_max(pos2(right - width, bar.top() + 3.0), pos2(right, bar.bottom() - 3.0));
         let response = ui.interact(rect, ui.scope_id().with(("native-window", hint)), Sense::click());
-        let fill = if response.hovered() { pal::TAN } else { color };
+        let fill = if response.hovered() { pal::TAN() } else { color };
         if linked {
-            p.rect_filled(rect.expand(2.0), 11.0, pal::BG);
+            p.rect_filled(rect.expand(2.0), 11.0, pal::BG());
         }
         p.rect_filled(rect, 9.0, fill);
         let icon = Rect::from_center_size(rect.center(), vec2(18.0, 19.0));
-        let stroke = Stroke::new(2.0, pal::BG);
+        let stroke = Stroke::new(2.0, pal::BG());
         match symbol {
             0 => {
                 p.line_segment([icon.left_top() + vec2(2.0, 2.0), icon.right_bottom() - vec2(2.0, 2.0)], stroke);
@@ -1092,7 +1288,7 @@ fn native_window_controls(ui: &Ui, bar: Rect, linked: bool, maximized: bool, des
                     icon.min + vec2(x * icon.width(), y * icon.height())
                 };
                 for half in [&LOGO_LEFT, &LOGO_RIGHT] {
-                    p.add(Shape::convex_polygon(half.iter().copied().map(at).collect(), pal::BG, Stroke::NONE));
+                    p.add(Shape::convex_polygon(half.iter().copied().map(at).collect(), pal::BG(), Stroke::NONE));
                 }
                 let (a, b, half) = LOGO_SLASH;
                 p.line_segment([at(a), at(b)], Stroke::new(half * 2.0 * icon.width(), fill));
@@ -1194,19 +1390,19 @@ pub fn tool_frame(ui: &mut Ui, title: &str, desktop: bool, color: Color32) -> (R
     let maximized = ui.input(|i| i.viewport().maximized == Some(true));
     let square = !desktop || maximized || ui.input(|i| i.viewport().fullscreen == Some(true));
     let p = ui.painter();
-    p.rect_filled(area, if square { 0.0 } else { 18.0 }, pal::BG);
+    p.rect_filled(area, if square { 0.0 } else { 18.0 }, pal::BG());
     let frame = area.shrink(5.0);
-    p.rect_filled(frame, 16.0, pal::PANEL);
+    p.rect_filled(frame, 16.0, pal::PANEL());
     let bar = Rect::from_min_max(frame.min, pos2(frame.right(), frame.top() + 34.0));
     let rail_right = frame.left() + 14.0;
     let foot_top = frame.bottom() - 12.0;
     let split = bar.bottom() + (foot_top - bar.bottom()) * 0.65;
     p.rect_filled(bar, CornerRadius { nw: 18, ne: 18, ..Default::default() }, color);
     p.rect_filled(Rect::from_min_max(pos2(frame.left(), bar.bottom()), pos2(rail_right, split - 2.0)), 0.0, color);
-    p.rect_filled(Rect::from_min_max(pos2(frame.left(), split + 2.0), pos2(rail_right, foot_top)), 0.0, pal::BLUE);
+    p.rect_filled(Rect::from_min_max(pos2(frame.left(), split + 2.0), pos2(rail_right, foot_top)), 0.0, pal::BLUE());
     let foot = Rect::from_min_max(pos2(frame.left(), foot_top), frame.max);
-    p.rect_filled(foot, CornerRadius { sw: 12, se: 6, ..Default::default() }, pal::BLUE);
-    rail_outer_corner(p, frame.left_bottom(), 18.0, pal::BLUE, pal::BG);
+    p.rect_filled(foot, CornerRadius { sw: 12, se: 6, ..Default::default() }, pal::BLUE());
+    rail_outer_corner(p, frame.left_bottom(), 18.0, pal::BLUE(), pal::BG());
     // Restrict each concave cutout to the elbow, clear of all content.
     for (color, corner, center) in [
         (
@@ -1215,14 +1411,14 @@ pub fn tool_frame(ui: &mut Ui, title: &str, desktop: bool, color: Color32) -> (R
             pos2(rail_right + 22.0, bar.bottom() + 22.0),
         ),
         (
-            pal::BLUE,
+            pal::BLUE(),
             Rect::from_min_size(pos2(rail_right, foot_top - 18.0), vec2(18.0, 18.0)),
             pos2(rail_right + 18.0, foot_top - 18.0),
         ),
     ] {
         let elbow = p.with_clip_rect(corner.intersect(p.clip_rect()));
         elbow.rect_filled(corner, 0.0, color);
-        elbow.circle_filled(center, corner.width(), pal::PANEL);
+        elbow.circle_filled(center, corner.width(), pal::PANEL());
     }
     let (right, close) = native_window_controls(ui, bar, true, maximized, desktop);
     let title_rect = Rect::from_min_max(bar.min + vec2(42.0, 0.0), pos2(right - 8.0, bar.bottom()));
@@ -1231,7 +1427,7 @@ pub fn tool_frame(ui: &mut Ui, title: &str, desktop: bool, color: Color32) -> (R
         Align2::LEFT_CENTER,
         title.to_uppercase(),
         display_bold(19.0),
-        pal::BG,
+        pal::BG(),
     );
     if desktop {
         native_window_interactions(ui, area, title_rect, maximized);
@@ -1248,7 +1444,7 @@ pub fn window(id: &str, color: Color32) -> egui::Window<'static> {
 
 fn console_window_frame(color: Color32) -> egui::Frame {
     egui::Frame::new()
-        .fill(pal::PANEL)
+        .fill(pal::PANEL())
         .stroke(Stroke::new(1.0, color.gamma_multiply(0.35)))
         .corner_radius(CornerRadius::same(20))
         .inner_margin(egui::Margin { left: (12.0 + RAIL + RAIL_GAP) as i8, right: 14, top: 12, bottom: 12 })
@@ -1284,7 +1480,7 @@ pub fn window_header(ui: &mut Ui, title: &str, color: Color32) -> WindowChrome {
 
 /// The Close segment's colour on a frame of `color`.
 pub fn close_color(color: Color32) -> Color32 {
-    if color == pal::RED { pal::PEACH } else { pal::RED }
+    if color == pal::RED() { pal::PEACH() } else { pal::RED() }
 }
 
 /// A console header with a distinct Close colour when that action needs
@@ -1300,19 +1496,19 @@ pub fn window_header_with_close(ui: &mut Ui, title: &str, color: Color32, close_
     p.rect_filled(band, CornerRadius { nw: 22, ..Default::default() }, color);
     let text_rect = Rect::from_min_max(row.min + vec2(2.0, 0.0), pos2(band.right() - 8.0, row.bottom()));
     let mut job =
-        egui::text::LayoutJob::simple(title.to_uppercase(), display_bold(21.0), pal::BG, text_rect.width().max(1.0));
+        egui::text::LayoutJob::simple(title.to_uppercase(), display_bold(21.0), pal::BG(), text_rect.width().max(1.0));
     job.wrap.max_rows = 1;
     let galley = p.layout_job(job);
     p.with_clip_rect(text_rect).galley(
         pos2(text_rect.left(), text_rect.center().y - galley.size().y / 2.0),
         galley,
-        pal::BG,
+        pal::BG(),
     );
     ui.interact(text_rect, ui.scope_id().with(("window-title", title)), Sense::hover()).on_hover_text(title);
     let resp = ui.interact(close_rect, ui.scope_id().with(("window-close", title)), Sense::click());
-    let fill = if resp.hovered() { pal::TAN } else { close_color };
+    let fill = if resp.hovered() { pal::TAN() } else { close_color };
     p.rect_filled(close_rect, CornerRadius { ne: 15, se: 15, ..Default::default() }, fill);
-    p.text(close_rect.center(), egui::Align2::CENTER_CENTER, "CLOSE", display(17.0), pal::BG);
+    p.text(close_rect.center(), egui::Align2::CENTER_CENTER, "CLOSE", display(17.0), pal::BG());
     let close = resp.on_hover_text("Close").on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
     ui.add_space(10.0);
     WindowChrome { close, top: row.top(), left: row.left(), right: row.right(), color }
@@ -1346,7 +1542,7 @@ impl WindowChrome {
             CornerRadius { ne: 6, se: 6, ..Default::default() },
             c,
         );
-        rail_outer_corner(&p, foot.left_bottom(), 22.0, c, pal::PANEL);
+        rail_outer_corner(&p, foot.left_bottom(), 22.0, c, pal::PANEL());
         // The elbows' inner corners curve in.
         for (corner, center) in [
             (
@@ -1362,7 +1558,7 @@ impl WindowChrome {
             // the content and erase a button's lower-left corner.
             let p = p.with_clip_rect(corner.intersect(p.clip_rect()));
             p.rect_filled(corner, 0.0, c);
-            p.circle_filled(center, ELBOW, pal::PANEL);
+            p.circle_filled(center, ELBOW, pal::PANEL());
         }
     }
 }
@@ -1370,7 +1566,7 @@ impl WindowChrome {
 /// A content panel with a header and HUD corner brackets.
 pub fn panel<R>(ui: &mut Ui, title: &str, color: Color32, add: impl FnOnce(&mut Ui) -> R) -> R {
     let frame = egui::Frame::new()
-        .fill(pal::PANEL.gamma_multiply(0.85))
+        .fill(pal::PANEL().gamma_multiply(0.85))
         .inner_margin(egui::Margin::same(12))
         .corner_radius(CornerRadius::same(4));
     let out = frame.show(ui, |ui| {
@@ -1399,10 +1595,10 @@ pub fn brackets(painter: &egui::Painter, rect: Rect, color: Color32, len: f32) {
 
 /// Faint moving grid + vignette for empty space.
 pub fn backdrop(painter: &egui::Painter, rect: Rect, t: f64) {
-    painter.rect_filled(rect, 0.0, pal::BG);
+    painter.rect_filled(rect, 0.0, pal::BG());
     let spacing = 48.0;
     let offset = ((t * 6.0) % spacing as f64) as f32;
-    let stroke = Stroke::new(1.0, pal::GRID.gamma_multiply(0.55));
+    let stroke = Stroke::new(1.0, pal::GRID().gamma_multiply(0.55));
     let mut x = rect.left() - offset;
     while x < rect.right() {
         if x > rect.left() {
@@ -1420,7 +1616,7 @@ pub fn backdrop(painter: &egui::Painter, rect: Rect, t: f64) {
     for (i, a) in [(0.0, 0.10), (2.0, 0.05), (5.0, 0.025)] {
         painter.line_segment(
             [pos2(rect.left(), sy - i), pos2(rect.right(), sy - i)],
-            Stroke::new(1.0, pal::CYAN.gamma_multiply(a)),
+            Stroke::new(1.0, pal::CYAN().gamma_multiply(a)),
         );
     }
 }
@@ -1450,8 +1646,8 @@ pub fn readout(seed: u64, t: f64, digits: usize) -> String {
 /// and the whole field (including its inset) accepts focus.
 pub fn input_frame() -> egui::Frame {
     egui::Frame::new()
-        .fill(Color32::from_rgb(4, 6, 12))
-        .stroke(Stroke::new(1.5, pal::ORANGE.gamma_multiply(0.7)))
+        .fill(pal::shade(4, 6, 12))
+        .stroke(Stroke::new(1.5, pal::ORANGE().gamma_multiply(0.7)))
         .corner_radius(CornerRadius::same(6))
         .inner_margin(egui::Margin::symmetric(9, 4))
 }
@@ -1579,7 +1775,7 @@ pub fn render_logo(size: u32, badge: bool) -> egui::IconData {
             return Some(c);
         }
         let glow = (1.0 - ((fx - 0.5).powi(2) + (fy - 0.55).powi(2)).sqrt() / 0.55).clamp(0.0, 1.0);
-        Some(mix(Color32::from_rgb(4, 6, 14), Color32::from_rgb(70, 30, 6), glow * glow))
+        Some(mix(pal::shade(4, 6, 14), pal::shade(70, 30, 6), glow * glow))
     };
     let mut rgba = vec![0u8; (size * size * 4) as usize];
     let ss = 4;
@@ -1624,4 +1820,47 @@ pub fn icon(size: u32) -> egui::IconData {
 /// X11 and Windows use native window masks; Wayland uses alpha compositing.
 pub fn transparent_window() -> bool {
     cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
+}
+
+#[cfg(test)]
+mod theme_tests {
+    use super::*;
+
+    #[test]
+    fn the_apps_own_theme_wins_then_the_stations_then_lcars() {
+        assert_eq!(resolve("", None), Theme::Lcars);
+        assert_eq!(resolve("", Some("wasteland")), Theme::Wasteland);
+        assert_eq!(resolve("lcars", Some("wasteland")), Theme::Lcars);
+        assert_eq!(resolve("wasteland", Some("lcars")), Theme::Wasteland);
+        // A theme this version doesn't have (a newer station's): the default.
+        assert_eq!(resolve("", Some("vaporwave")), Theme::Lcars);
+        assert_eq!(resolve("vaporwave", Some("wasteland")), Theme::Wasteland);
+    }
+
+    #[test]
+    fn themes_are_named_as_stations_name_them() {
+        for theme in Theme::ALL {
+            assert_eq!(Theme::from_key(theme.key()), Some(theme));
+        }
+        assert_eq!(Theme::from_key("LCARS"), None);
+        assert_eq!(Theme::Wasteland.key(), "wasteland");
+    }
+
+    #[test]
+    fn shapes_are_squared_whatever_they_hold() {
+        let rounded =
+            |r: u8| egui::Shape::rect_filled(Rect::from_min_size(pos2(0.0, 0.0), vec2(40.0, 20.0)), r, Color32::WHITE);
+        let mut shape = egui::Shape::Vec(vec![rounded(18), egui::Shape::Vec(vec![rounded(1), rounded(255)])]);
+        square(&mut shape);
+        let mut radii = Vec::new();
+        fn collect(shape: &egui::Shape, out: &mut Vec<u8>) {
+            match shape {
+                egui::Shape::Rect(r) => out.push(r.corner_radius.nw.max(r.corner_radius.se)),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| collect(s, out)),
+                _ => {}
+            }
+        }
+        collect(&shape, &mut radii);
+        assert_eq!(radii, [2, 1, 2]);
+    }
 }

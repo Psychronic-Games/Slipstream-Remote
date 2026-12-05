@@ -91,6 +91,11 @@ html[data-theme="wasteland"] nav.tabs a.on { background: var(--orange); color: v
 html[data-theme="wasteland"] :is(input[type=text], input[type=password], input[type=number], input[type=search], textarea, select) { border: 1px solid var(--wl-border); background: #020703; }
 html[data-theme="wasteland"] :is(input, textarea, select):focus { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(var(--glow), .25); outline: none; }
 html[data-theme="wasteland"] .steps li::before { font-weight: 400; }
+/* Dropdown lists: a bordered panel; the pointed-at line is marked, the chosen one inverted. */
+html[data-theme="wasteland"] select::picker(select) { border-radius: 2px; border: 1px solid var(--orange); background: #020703; padding: 2px; box-shadow: 0 0 0 1px rgba(var(--glow),.2), 0 8px 24px #000b; }
+html[data-theme="wasteland"] select option { font-family: var(--mono); padding: 5px 12px; }
+html[data-theme="wasteland"] select option:is(:hover, :focus-visible):not(:checked)::before { content: "> " / ""; }
+html[data-theme="wasteland"] select::picker-icon { content: "▼"; font-size: 11px; }
 
 /* ---- The glass: scanlines and a vignette over the page ---- */
 html[data-theme="wasteland"] body::after {

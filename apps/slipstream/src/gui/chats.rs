@@ -94,7 +94,7 @@ pub fn open(app: &mut App, ctx: &egui::Context, account: &AccountRef, device: De
         Ok(Some(password)) => start(app, ctx, account, device, name, password),
         Ok(None) => super::saved::ask_password(app, account, device, name, super::saved::Purpose::Chat, None),
         Err(e) => {
-            app.toast(format!("{e:#}"), pal::RED);
+            app.toast(format!("{e:#}"), pal::RED());
             super::saved::ask_password(app, account, device, name, super::saved::Purpose::Chat, None);
         }
     }
@@ -146,7 +146,7 @@ pub fn start(app: &mut App, ctx: &egui::Context, account: &AccountRef, device: D
                         if let State::Connecting { task, .. } = &state {
                             task.abort();
                         }
-                        app.toast(format!("{MAX_CHATS} chats are open: close one first"), pal::GOLD);
+                        app.toast(format!("{MAX_CHATS} chats are open: close one first"), pal::GOLD());
                         return;
                     }
                 }
@@ -271,7 +271,7 @@ pub fn poll(app: &mut App, ctx: &egui::Context) {
         );
     }
     for text in toasts {
-        app.toast(text, pal::BLUE);
+        app.toast(text, pal::BLUE());
     }
     if let Some((account, device, name)) = ask {
         super::saved::ask_password(
@@ -319,7 +319,7 @@ pub fn panel(app: &mut App, ui: &mut Ui, height: f32) {
     if app.chats.active.is_none_or(|k| !app.chats.links.iter().any(|l| l.key == k)) {
         app.chats.active = app.chats.links.last().map(|l| l.key);
     }
-    theme::panel(ui, "Subspace chat", pal::BLUE, |ui| {
+    theme::panel(ui, "Subspace chat", pal::BLUE(), |ui| {
         ui.set_min_height(height.max(260.0) - 50.0);
         // Shown only while a chat is open (see home::devices_and_chats).
         if app.chats.links.is_empty() {
@@ -353,40 +353,40 @@ pub fn panel(app: &mut App, ui: &mut Ui, height: f32) {
             link.unread = false;
             ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    end = theme::pill(ui, "End", pal::RED).on_hover_text("Close this chat and its link").clicked();
+                    end = theme::pill(ui, "End", pal::RED()).on_hover_text("Close this chat and its link").clicked();
                     match &link.state {
                         State::Live { .. } => {
-                            connect = theme::pill(ui, "Connect", pal::ORANGE)
+                            connect = theme::pill(ui, "Connect", pal::ORANGE())
                                 .on_hover_text("Show and control this computer, keeping the chat")
                                 .clicked();
                         }
-                        State::Closed(_) => retry = theme::pill(ui, "Reconnect", pal::GREEN).clicked(),
+                        State::Closed(_) => retry = theme::pill(ui, "Reconnect", pal::GREEN()).clicked(),
                         State::Connecting { .. } => {}
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         ui.add(
                             egui::Label::new(
-                                RichText::new(link.name.to_uppercase()).font(theme::display(18.0)).color(pal::TAN),
+                                RichText::new(link.name.to_uppercase()).font(theme::display(18.0)).color(pal::TAN()),
                             )
                             .truncate(),
                         );
-                        ui.label(RichText::new(link.device.to_string()).font(theme::mono(13.0)).color(pal::BLUE));
+                        ui.label(RichText::new(link.device.to_string()).font(theme::mono(13.0)).color(pal::BLUE()));
                     });
                 });
             });
             let (status, color) = match &link.state {
-                State::Connecting { progress, .. } => (progress.lock().unwrap().clone(), pal::GOLD),
+                State::Connecting { progress, .. } => (progress.lock().unwrap().clone(), pal::GOLD()),
                 State::Live { session, .. } if !session.info().capabilities.chat => {
-                    ("Linked, but that computer doesn't accept chat (Config → Permissions there)".into(), pal::GOLD)
+                    ("Linked, but that computer doesn't accept chat (Config → Permissions there)".into(), pal::GOLD())
                 }
                 State::Live { session, .. } => {
-                    (format!("Chat link open with {} · screen not shared", session.info().host_name), pal::GREEN)
+                    (format!("Chat link open with {} · screen not shared", session.info().host_name), pal::GREEN())
                 }
-                State::Closed(reason) => (format!("Link closed: {reason}"), pal::RED),
+                State::Closed(reason) => (format!("Link closed: {reason}"), pal::RED()),
             };
             ui.label(RichText::new(status).small().color(color));
             if let Some(notice) = &link.notice {
-                ui.label(RichText::new(notice).small().color(pal::GOLD));
+                ui.label(RichText::new(notice).small().color(pal::GOLD()));
             }
             ui.add_space(4.0);
             let rest = (height - 150.0).max(180.0);
@@ -432,14 +432,14 @@ enum TabAction {
 /// One chat's tab: a status lamp, the name (◆ for unread) and a close cross.
 fn tab(ui: &mut Ui, link: &ChatLink, active: bool, t: f64) -> Option<TabAction> {
     let lamp = match link.state {
-        State::Live { .. } => pal::GREEN,
-        State::Connecting { .. } => pal::GOLD,
-        State::Closed(_) => pal::DIM,
+        State::Live { .. } => pal::GREEN(),
+        State::Connecting { .. } => pal::GOLD(),
+        State::Closed(_) => pal::DIM(),
     };
-    let color = if active { pal::BLUE } else { pal::PERIWINKLE.gamma_multiply(0.55) };
+    let color = if active { pal::BLUE() } else { pal::PERIWINKLE().gamma_multiply(0.55) };
     let label = format!("{}{}", if link.unread { "◆ " } else { "" }, link.name.to_uppercase());
     let font = theme::display(15.0);
-    let galley = ui.painter().layout_no_wrap(label, font, pal::BG);
+    let galley = ui.painter().layout_no_wrap(label, font, pal::BG());
     let text_w = galley.size().x.min(150.0);
     let size = vec2(26.0 + text_w + 30.0, 28.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
@@ -448,18 +448,18 @@ fn tab(ui: &mut Ui, link: &ChatLink, active: bool, t: f64) -> Option<TabAction> 
     painter.rect_filled(
         rect,
         radius,
-        if response.hovered() && !active { pal::BLUE.gamma_multiply(0.8) } else { color },
+        if response.hovered() && !active { pal::BLUE().gamma_multiply(0.8) } else { color },
     );
-    painter.circle_filled(rect.left_center() + vec2(14.0, 0.0), 6.0, pal::BG);
+    painter.circle_filled(rect.left_center() + vec2(14.0, 0.0), 6.0, pal::BG());
     theme::lamp(&painter, rect.left_center() + vec2(14.0, 0.0), lamp, t);
     let text_rect = egui::Rect::from_min_size(
         rect.min + vec2(26.0, (rect.height() - galley.size().y) / 2.0),
         vec2(text_w, galley.size().y),
     );
-    painter.with_clip_rect(text_rect).galley(text_rect.min, galley, pal::BG);
+    painter.with_clip_rect(text_rect).galley(text_rect.min, galley, pal::BG());
     let cross = egui::Rect::from_center_size(rect.right_center() - vec2(14.0, 0.0), vec2(18.0, 18.0));
     let close = ui.interact(cross, ui.make_persistent_id(("chat-tab-close", link.key)), Sense::click());
-    let ink = if close.hovered() { pal::RED } else { pal::BG };
+    let ink = if close.hovered() { pal::RED() } else { pal::BG() };
     let c = cross.center();
     painter.line_segment([c - vec2(4.0, 4.0), c + vec2(4.0, 4.0)], egui::Stroke::new(2.0, ink));
     painter.line_segment([c + vec2(-4.0, 4.0), c + vec2(4.0, -4.0)], egui::Stroke::new(2.0, ink));

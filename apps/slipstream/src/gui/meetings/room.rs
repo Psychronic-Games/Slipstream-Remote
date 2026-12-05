@@ -191,12 +191,12 @@ pub(super) fn ui(
     }
     if let Some(rect) = side_rect {
         let mut column = ui.new_child(UiBuilder::new().max_rect(rect));
-        column.painter().rect_filled(rect, 8.0, pal::PANEL);
+        column.painter().rect_filled(rect, 8.0, pal::PANEL());
         // Panels draw corner brackets outside their frame: leave room for them.
         let mut inner = column.new_child(UiBuilder::new().max_rect(rect.shrink2(vec2(16.0, 10.0))));
         inner.set_clip_rect(rect);
         let width = rect.width() - 36.0;
-        if narrow && theme::pill(&mut inner, "◀ Back to the meeting", pal::BLUE).clicked() {
+        if narrow && theme::pill(&mut inner, "◀ Back to the meeting", pal::BLUE()).clicked() {
             active.room.side = Side::None;
         }
         match side {
@@ -229,7 +229,7 @@ pub(super) fn ui(
 
 fn header(meetings: &mut Meetings, active: &mut Active, state: &State, app: &mut App, ui: &mut Ui, leave: &mut bool) {
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(state.title.to_uppercase()).font(theme::display_bold(22.0)).color(pal::GREEN));
+        ui.label(RichText::new(state.title.to_uppercase()).font(theme::display_bold(22.0)).color(pal::GREEN()));
         ui.label(
             RichText::new(format!(
                 "{} / {} participants{}",
@@ -237,10 +237,10 @@ fn header(meetings: &mut Meetings, active: &mut Active, state: &State, app: &mut
                 state.capacity,
                 if state.host { " · you are the organizer" } else { "" }
             ))
-            .color(pal::DIM),
+            .color(pal::DIM()),
         );
         if state.locked {
-            ui.label(RichText::new("Joining closed").color(pal::GOLD));
+            ui.label(RichText::new("Joining closed").color(pal::GOLD()));
         }
         ui.add_space(12.0);
         let room = &mut active.room;
@@ -257,11 +257,11 @@ fn header(meetings: &mut Meetings, active: &mut Active, state: &State, app: &mut
             (Side::Devices, "Devices", theme::ConsoleIcon::Camera, false),
         ] {
             let color = if room.side == side {
-                pal::GREEN
+                pal::GREEN()
             } else if attention {
-                pal::GOLD
+                pal::GOLD()
             } else {
-                pal::BLUE
+                pal::BLUE()
             };
             if theme::console_button(ui, label, color, icon, false).clicked() {
                 room.side = if room.side == side { Side::None } else { side };
@@ -291,14 +291,14 @@ impl View {
 fn icon_row(ui: &mut Ui, icon: theme::ConsoleIcon, label: &str, selected: bool) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(250.0, 32.0), Sense::click());
     let fill = if selected {
-        pal::VIOLET
+        pal::VIOLET()
     } else if response.hovered() {
-        pal::GRID
+        pal::GRID()
     } else {
         Color32::TRANSPARENT
     };
     ui.painter().rect_filled(rect, 6.0, fill);
-    let ink = if selected { pal::BG } else { pal::TAN };
+    let ink = if selected { pal::BG() } else { pal::TAN() };
     let symbol = Rect::from_center_size(Pos2::new(rect.left() + 20.0, rect.center().y), vec2(20.0, 20.0));
     theme::console_icon(ui.painter(), symbol, icon, ink, fill);
     ui.painter().text(
@@ -312,8 +312,8 @@ fn icon_row(ui: &mut Ui, icon: theme::ConsoleIcon, label: &str, selected: bool) 
 }
 
 fn layout_menu(room: &mut View, ui: &mut Ui) {
-    let button =
-        theme::console_button(ui, "Layout", pal::LAVENDER, room.icon(), true).on_hover_text("Arrange the participants");
+    let button = theme::console_button(ui, "Layout", pal::LAVENDER(), room.icon(), true)
+        .on_hover_text("Arrange the participants");
     egui::Popup::menu(&button).show(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         let mut pick = |ui: &mut Ui, icon, label: &str, layout, strip: Option<Strip>| {
@@ -340,7 +340,7 @@ fn layout_menu(room: &mut View, ui: &mut Ui) {
             }
         }
         ui.separator();
-        ui.label(RichText::new("Double-click anyone to fill the stage with them.").small().color(pal::DIM));
+        ui.label(RichText::new("Double-click anyone to fill the stage with them.").small().color(pal::DIM()));
     });
 }
 
@@ -395,7 +395,7 @@ fn stage(active: &mut Active, state: &State, ui: &mut Ui, rect: Rect) {
             Align2::CENTER_CENTER,
             "Waiting for others to join · voice and Subspace chat work with cameras off",
             theme::body(16.0),
-            pal::DIM,
+            pal::DIM(),
         );
         return;
     }
@@ -408,7 +408,7 @@ fn stage(active: &mut Active, state: &State, ui: &mut Ui, rect: Rect) {
             Align2::RIGHT_TOP,
             "Double-click or Esc to go back",
             theme::body(15.0),
-            pal::TAN,
+            pal::TAN(),
         );
         return;
     }
@@ -487,7 +487,7 @@ fn grid(n: usize, area: Vec2) -> (usize, Vec2) {
 fn draw(ui: &mut Ui, room: &mut View, tile: &Tile, rect: Rect, small: bool) {
     let response = ui.interact(rect, ui.scope_id().with(("meeting-tile", tile.id, small)), Sense::click());
     let painter = ui.painter().with_clip_rect(rect);
-    painter.rect_filled(rect, 8.0, Color32::from_rgb(4, 6, 12));
+    painter.rect_filled(rect, 8.0, theme::pal::shade(4, 6, 12));
     if let Some((stream, serial, frame)) = &tile.video {
         let fit = video::fit_rect(rect, (frame.width, frame.height));
         painter.add(eframe::egui_wgpu::Callback::new_paint_callback(
@@ -496,7 +496,7 @@ fn draw(ui: &mut Ui, room: &mut View, tile: &Tile, rect: Rect, small: bool) {
         ));
     } else {
         let radius = (rect.width().min(rect.height()) * 0.22).clamp(14.0, 90.0);
-        let colors = [pal::VIOLET, pal::BLUE, pal::PEACH, pal::LAVENDER, pal::GOLD, pal::CYAN];
+        let colors = [pal::VIOLET(), pal::BLUE(), pal::PEACH(), pal::LAVENDER(), pal::GOLD(), pal::CYAN()];
         painter.circle_filled(
             rect.center() - vec2(0.0, radius * 0.25),
             radius,
@@ -507,7 +507,7 @@ fn draw(ui: &mut Ui, room: &mut View, tile: &Tile, rect: Rect, small: bool) {
             Align2::CENTER_CENTER,
             initials(&tile.name),
             theme::display_bold(radius * 0.9),
-            pal::BG,
+            pal::BG(),
         );
         if !small && tile.source != Source::None && !tile.me {
             painter.text(
@@ -515,20 +515,20 @@ fn draw(ui: &mut Ui, room: &mut View, tile: &Tile, rect: Rect, small: bool) {
                 Align2::CENTER_CENTER,
                 "Video for the first few people only: double-click to watch",
                 theme::body(13.0),
-                pal::DIM,
+                pal::DIM(),
             );
         }
     }
     let level = room.levels.get(&tile.id).copied().unwrap_or(0.0);
     let speaking = !tile.me && tile.microphone && level > SPEAKING;
     let (width, color) = if speaking {
-        (3.0, pal::GREEN)
+        (3.0, pal::GREEN())
     } else if room.pin == Some(tile.id) {
-        (2.0, pal::LAVENDER)
+        (2.0, pal::LAVENDER())
     } else if response.hovered() {
-        (1.5, pal::BLUE)
+        (1.5, pal::BLUE())
     } else {
-        (1.0, pal::GRID)
+        (1.0, pal::GRID())
     };
     painter.rect_stroke(rect, 8.0, Stroke::new(width, color), egui::StrokeKind::Inside);
     let label = format!(
@@ -539,11 +539,11 @@ fn draw(ui: &mut Ui, room: &mut View, tile: &Tile, rect: Rect, small: bool) {
         if tile.source == Source::Screen { " · screen" } else { "" }
     );
     let font = theme::body(if small { 13.0 } else { 16.0 });
-    let galley = painter.layout_no_wrap(label, font, pal::TEXT);
+    let galley = painter.layout_no_wrap(label, font, pal::TEXT());
     let pad = vec2(8.0, 4.0);
     let at = Pos2::new(rect.min.x + 6.0, rect.max.y - galley.size().y - pad.y * 2.0 - 6.0);
     painter.rect_filled(Rect::from_min_size(at, galley.size() + pad * 2.0), 6.0, Color32::from_black_alpha(170));
-    painter.galley(at + pad, galley, pal::TEXT);
+    painter.galley(at + pad, galley, pal::TEXT());
     if response.double_clicked() {
         room.focus = if room.focus == Some(tile.id) { None } else { Some(tile.id) };
     } else if response.clicked() && small {
@@ -584,8 +584,8 @@ fn initials(name: &str) -> String {
 
 /// Subspace chat with reactions, filling its column.
 fn chat(meetings: &mut Meetings, active: &mut Active, state: &State, ui: &mut Ui) {
-    ui.label(RichText::new("SUBSPACE CHAT").font(theme::display_bold(18.0)).color(pal::VIOLET));
-    ui.label(RichText::new("Shared with everyone in this meeting").small().color(pal::DIM));
+    ui.label(RichText::new("SUBSPACE CHAT").font(theme::display_bold(18.0)).color(pal::VIOLET()));
+    ui.label(RichText::new("Shared with everyone in this meeting").small().color(pal::DIM()));
     let input_height = 96.0;
     let height = (ui.available_height() - input_height).max(80.0);
     egui::ScrollArea::vertical()
@@ -595,15 +595,15 @@ fn chat(meetings: &mut Meetings, active: &mut Active, state: &State, ui: &mut Ui
         .stick_to_bottom(true)
         .show(ui, |ui| {
             if active.chat.is_empty() {
-                ui.label(RichText::new("No messages yet. Say hello to the meeting.").color(pal::DIM));
+                ui.label(RichText::new("No messages yet. Say hello to the meeting.").color(pal::DIM()));
             }
             for line in &active.chat {
                 ui.push_id(line.id, |ui| {
                     let top = ui.cursor().min;
                     ui.label(RichText::new(&line.name).color(if line.sender == state.local {
-                        pal::GREEN
+                        pal::GREEN()
                     } else {
-                        pal::LAVENDER
+                        pal::LAVENDER()
                     }));
                     ui.label(&line.text);
                     let reactions =
@@ -623,15 +623,15 @@ fn chat(meetings: &mut Meetings, active: &mut Active, state: &State, ui: &mut Ui
                                     })
                                     .collect();
                                 let chip = egui::Frame::new()
-                                    .fill(if mine { pal::VIOLET.gamma_multiply(0.45) } else { pal::GRID })
-                                    .stroke(Stroke::new(1.0, if mine { pal::VIOLET } else { pal::GRID }))
+                                    .fill(if mine { pal::VIOLET().gamma_multiply(0.45) } else { pal::GRID() })
+                                    .stroke(Stroke::new(1.0, if mine { pal::VIOLET() } else { pal::GRID() }))
                                     .corner_radius(10.0)
                                     .inner_margin(egui::Margin::symmetric(6, 2))
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
                                             ui.spacing_mut().item_spacing.x = 3.0;
                                             super::reactions::image(ui, *reaction, 18.0);
-                                            ui.label(RichText::new(who.len().to_string()).color(pal::TEXT));
+                                            ui.label(RichText::new(who.len().to_string()).color(pal::TEXT()));
                                         });
                                     });
                                 let chip = ui.interact(
@@ -655,8 +655,8 @@ fn chat(meetings: &mut Meetings, active: &mut Active, state: &State, ui: &mut Ui
                         let button = ui
                             .put(
                                 spot,
-                                egui::Button::new(RichText::new("+ React").size(13.0).color(pal::TAN))
-                                    .fill(pal::PANEL)
+                                egui::Button::new(RichText::new("+ React").size(13.0).color(pal::TAN()))
+                                    .fill(pal::PANEL())
                                     .corner_radius(8.0),
                             )
                             .on_hover_text("React to this message");
@@ -690,7 +690,7 @@ fn chat(meetings: &mut Meetings, active: &mut Active, state: &State, ui: &mut Ui
     let can_send = !active.message.trim().is_empty();
     let mut send = false;
     ui.add_enabled_ui(can_send, |ui| {
-        send = theme::pill(ui, "Send", pal::BLUE).clicked();
+        send = theme::pill(ui, "Send", pal::BLUE()).clicked();
     });
     if can_send && (send || enter) {
         if active.message.len() <= 4000 {

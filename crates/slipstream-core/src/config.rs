@@ -105,6 +105,9 @@ pub struct ServerSettings {
     pub provisioned: bool,
     /// The station allows falling back to public relays.
     pub station_allows_public_relays: bool,
+    /// The look the station's own pages have (from its `hello`): the app
+    /// takes it too unless it has a theme of its own (`AppSettings::theme`).
+    pub station_theme: Option<String>,
     /// The station asks hosts to confirm one-time-password links (from its `hello`).
     pub station_approves_links: bool,
     /// Relays learned from the directory server (cached for faster startup).
@@ -206,6 +209,9 @@ pub struct AppSettings {
     pub meeting_camera: Option<u32>,
     /// How meetings are recorded (the choices last used).
     pub meeting_recording: RecordingPrefs,
+    /// The app's look: `lcars`, `wasteland`, or empty to follow its
+    /// station's (`ServerSettings::station_theme`).
+    pub theme: String,
     /// Closing the window keeps Slipstream running in the system tray
     /// (for unattended access). Off by default: closing ends access.
     pub run_in_tray: bool,
@@ -268,6 +274,7 @@ impl Default for ServerSettings {
             provisioned: false,
             station_allows_public_relays: true,
             station_approves_links: false,
+            station_theme: None,
             relays: Vec::new(),
             use_public_relays: true,
         }

@@ -116,6 +116,14 @@ enum Theme {
 }
 
 impl Theme {
+    /// Its name in `hello`, which apps follow unless they have their own.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Theme::Lcars => "lcars",
+            Theme::Wasteland => "wasteland",
+        }
+    }
+
     /// The page's stylesheet: no files to serve, so no web fonts.
     fn css(self) -> &'static str {
         match self {

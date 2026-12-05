@@ -54,7 +54,7 @@ pub fn tick(app: &mut App, ctx: &eframe::egui::Context) {
 fn fold_button(open: bool) -> eframe::egui::Button<'static> {
     // Plain characters: the phone's font has no arrow glyphs.
     let text = if open { "ADVANCED  -" } else { "ADVANCED  +" };
-    eframe::egui::Button::new(RichText::new(text).font(theme::display(15.0)).color(pal::LAVENDER)).frame(false)
+    eframe::egui::Button::new(RichText::new(text).font(theme::display(15.0)).color(pal::LAVENDER())).frame(false)
 }
 
 // ---------------------------------------------------------------- phone
@@ -117,22 +117,22 @@ fn phone_ui(app: &mut App, ui: &mut Ui) {
         });
         app.relay.phone = Phone { loaded: true, name, password, advanced: false };
     }
-    theme::panel(ui, "Subspace Relay", pal::CYAN, |ui| {
+    theme::panel(ui, "Subspace Relay", pal::CYAN(), |ui| {
         ui.label("Shares this phone's mobile data with a computer: the phone starts its own Wi-Fi network, the computer joins it, \
                   and Slipstream on the computer sends everything through the phone as this app's data.");
-        ui.label(RichText::new(CARRIER_NOTE).small().color(pal::DIM));
+        ui.label(RichText::new(CARRIER_NOTE).small().color(pal::DIM()));
         ui.add_space(8.0);
         let editable = matches!(group, RelayGroup::Off | RelayGroup::Failed(_));
-        ui.label(RichText::new("NETWORK NAME").font(theme::display(15.0)).color(pal::LAVENDER));
+        ui.label(RichText::new("NETWORK NAME").font(theme::display(15.0)).color(pal::LAVENDER()));
         ui.horizontal(|ui| {
-            ui.label(RichText::new("DIRECT-ss-").font(theme::mono(15.0)).color(pal::DIM));
+            ui.label(RichText::new("DIRECT-ss-").font(theme::mono(15.0)).color(pal::DIM()));
             let field = &mut app.relay.phone.name;
             if ui.add_enabled(editable, theme::text_input(field).desired_width(200.0)).changed() {
                 let clean = clean_name(field);
                 app.client.update_settings(move |s| s.app.relay_name = clean);
             }
         });
-        ui.label(RichText::new("PASSWORD").font(theme::display(15.0)).color(pal::LAVENDER));
+        ui.label(RichText::new("PASSWORD").font(theme::display(15.0)).color(pal::LAVENDER()));
         ui.horizontal(|ui| {
             let field = &mut app.relay.phone.password;
             if ui.add_enabled(editable, theme::text_input(field).desired_width(200.0)).changed() {
@@ -140,7 +140,7 @@ fn phone_ui(app: &mut App, ui: &mut Ui) {
                 *field = p.clone();
                 app.client.update_settings(move |s| s.app.relay_password = p);
             }
-            if ui.add_enabled(editable, |ui: &mut Ui| theme::pill(ui, "New", pal::BLUE)).clicked() {
+            if ui.add_enabled(editable, |ui: &mut Ui| theme::pill(ui, "New", pal::BLUE())).clicked() {
                 let p = new_password();
                 app.relay.phone.password = p.clone();
                 app.client.update_settings(move |s| s.app.relay_password = p);
@@ -149,7 +149,7 @@ fn phone_ui(app: &mut App, ui: &mut Ui) {
         let (name, password) = (clean_name(&app.relay.phone.name), app.relay.phone.password.clone());
         if !password_ok(&password) {
             ui.label(
-                RichText::new("The password needs 8 to 63 characters (letters, digits, symbols).").color(pal::RED),
+                RichText::new("The password needs 8 to 63 characters (letters, digits, symbols).").color(pal::RED()),
             );
         }
 
@@ -159,11 +159,11 @@ fn phone_ui(app: &mut App, ui: &mut Ui) {
             app.relay.phone.advanced ^= true;
         }
         if app.relay.phone.advanced {
-            ui.label(RichText::new("WI-FI BAND").font(theme::display(15.0)).color(pal::LAVENDER));
+            ui.label(RichText::new("WI-FI BAND").font(theme::display(15.0)).color(pal::LAVENDER()));
             ui.horizontal_wrapped(|ui| {
                 for (value, label) in [("", "Automatic"), ("2.4", "2.4 GHz"), ("5", "5 GHz")] {
                     let chosen = band == value || (value.is_empty() && band == "auto");
-                    let color = if chosen { pal::GREEN } else { pal::DIM };
+                    let color = if chosen { pal::GREEN() } else { pal::DIM() };
                     if ui.add_enabled(editable, |ui: &mut Ui| theme::pill(ui, label, color)).clicked() {
                         let v = value.to_string();
                         app.client.update_settings(move |s| s.app.relay_band = v);
@@ -175,51 +175,51 @@ fn phone_ui(app: &mut App, ui: &mut Ui) {
                     "Automatic matches this phone's own Wi-Fi channel. 2.4 GHz reaches every device; 5 GHz is faster.",
                 )
                 .small()
-                .color(pal::DIM),
+                .color(pal::DIM()),
             );
         }
         ui.add_space(8.0);
         match &group {
             RelayGroup::Off | RelayGroup::Failed(_) => {
                 let ready = !name.is_empty() && password_ok(&password);
-                if ui.add_enabled(ready, |ui: &mut Ui| theme::pill(ui, "Start relay", pal::GREEN)).clicked()
+                if ui.add_enabled(ready, |ui: &mut Ui| theme::pill(ui, "Start relay", pal::GREEN())).clicked()
                     && let Err(e) = phone::relay_start(&name, &password, &band)
                 {
-                    app.toast(format!("Subspace Relay: {e:#}"), pal::RED);
+                    app.toast(format!("Subspace Relay: {e:#}"), pal::RED());
                 }
                 if let RelayGroup::Failed(why) = &group {
-                    ui.label(RichText::new(why).color(pal::RED));
+                    ui.label(RichText::new(why).color(pal::RED()));
                 }
             }
             RelayGroup::Starting => {
-                ui.label(RichText::new("Starting the Wi-Fi network…").color(pal::GOLD));
-                if theme::pill(ui, "Stop", pal::RED).clicked() {
+                ui.label(RichText::new("Starting the Wi-Fi network…").color(pal::GOLD()));
+                if theme::pill(ui, "Stop", pal::RED()).clicked() {
                     let _ = phone::relay_stop();
                 }
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
             }
             RelayGroup::Up { name, passphrase, joined, linked, connections, up, down, phone_wifi, .. } => {
-                ui.label(RichText::new("RELAY ACTIVE").font(theme::display_bold(18.0)).color(pal::GREEN));
+                ui.label(RichText::new("RELAY ACTIVE").font(theme::display_bold(18.0)).color(pal::GREEN()));
                 if *phone_wifi {
                     ui.label(
                         RichText::new(
                             "This phone is also connected to a Wi-Fi network. If computers can't join or keep \
                                             dropping, disconnect the phone from that network (keep Wi-Fi on).",
                         )
-                        .color(pal::GOLD),
+                        .color(pal::GOLD()),
                     );
                 }
-                ui.label(RichText::new(format!("Wi-Fi network: {name}")).font(theme::mono(16.0)).color(pal::TEXT));
-                ui.label(RichText::new(format!("Password: {passphrase}")).font(theme::mono(16.0)).color(pal::TEXT));
+                ui.label(RichText::new(format!("Wi-Fi network: {name}")).font(theme::mono(16.0)).color(pal::TEXT()));
+                ui.label(RichText::new(format!("Password: {passphrase}")).font(theme::mono(16.0)).color(pal::TEXT()));
                 ui.label(format!("{joined} on the network · {linked} linked"));
-                ui.label(RichText::new(traffic(*connections, *up, *down)).color(pal::BLUE));
+                ui.label(RichText::new(traffic(*connections, *up, *down)).color(pal::BLUE()));
                 ui.add_space(4.0);
                 ui.label(RichText::new("On the computer: join this network and open Slipstream. It connects by itself once \
                                         you've pressed Connect on its Relay page the first time. The relay keeps running when \
                                         you close this app; stop it here or from its notification.")
                     .small()
-                    .color(pal::DIM));
-                if theme::pill(ui, "Stop relay", pal::RED).clicked() {
+                    .color(pal::DIM()));
+                if theme::pill(ui, "Stop relay", pal::RED()).clicked() {
                     let _ = phone::relay_stop();
                 }
                 ui.ctx().request_repaint_after(std::time::Duration::from_secs(1));
@@ -342,10 +342,10 @@ fn computer_tick(app: &mut App, ctx: &egui::Context) {
     if trusted && !manual && app.relay.computer.held_off.as_ref() != Some(&id) {
         app.relay.computer.held_off = Some(id);
         connect(app, ctx);
-        app.toast("Subspace Relay: connecting through your phone", pal::CYAN);
+        app.toast("Subspace Relay: connecting through your phone", pal::CYAN());
     } else if !trusted && app.relay.computer.announced.as_ref() != Some(&id) {
         app.relay.computer.announced = Some(id);
-        app.toast("A phone's Subspace Relay is on this network: Connect on the Relay page", pal::CYAN);
+        app.toast("A phone's Subspace Relay is on this network: Connect on the Relay page", pal::CYAN());
     }
 }
 
@@ -353,11 +353,11 @@ fn computer_tick(app: &mut App, ctx: &egui::Context) {
 fn computer_ui(app: &mut App, ui: &mut Ui) {
     let state = app.relay.computer.state.lock().unwrap().clone();
     let found = app.relay.computer.found.lock().unwrap().clone();
-    theme::panel(ui, "Subspace Relay", pal::CYAN, |ui| {
+    theme::panel(ui, "Subspace Relay", pal::CYAN(), |ui| {
         ui.label("Uses an Android phone's mobile data for this whole computer, as the phone's own data rather than hotspot data. \
                   On the phone, open Slipstream's Relay page and press Start relay, then join the Wi-Fi network it shows here. \
                   Press Connect the first time; after that this computer connects by itself whenever it joins that phone's network.");
-        ui.label(RichText::new(CARRIER_NOTE).small().color(pal::DIM));
+        ui.label(RichText::new(CARRIER_NOTE).small().color(pal::DIM()));
         ui.add_space(8.0);
         match &state {
             State::Idle | State::Ended(_) | State::Failed(_) => {
@@ -365,16 +365,16 @@ fn computer_ui(app: &mut App, ui: &mut Ui) {
                     Some(_) => ui.label(
                         RichText::new("◆ PHONE RELAY FOUND ON THIS NETWORK")
                             .font(theme::display(16.0))
-                            .color(pal::GREEN),
+                            .color(pal::GREEN()),
                     ),
                     None => ui.label(
                         RichText::new(
                             "No phone relay on this network yet: join the phone's DIRECT-ss-… Wi-Fi network.",
                         )
-                        .color(pal::DIM),
+                        .color(pal::DIM()),
                     ),
                 };
-                if theme::pill(ui, "Connect", pal::GREEN).clicked() {
+                if theme::pill(ui, "Connect", pal::GREEN()).clicked() {
                     connect(app, ui.ctx());
                 }
                 match &state {
@@ -383,41 +383,41 @@ fn computer_ui(app: &mut App, ui: &mut Ui) {
                             RichText::new(format!(
                                 "Disconnected: {why}. This computer's network settings are back as they were."
                             ))
-                            .color(pal::DIM),
+                            .color(pal::DIM()),
                         );
                     }
                     State::Failed(why) => {
-                        ui.label(RichText::new(why).color(pal::RED));
+                        ui.label(RichText::new(why).color(pal::RED()));
                     }
                     _ => {}
                 }
             }
             State::Finding => {
-                ui.label(RichText::new("Looking for the phone…").color(pal::GOLD));
+                ui.label(RichText::new("Looking for the phone…").color(pal::GOLD()));
             }
             State::Elevating => {
-                ui.label(RichText::new("Waiting for administrator approval…").color(pal::GOLD));
-                if theme::pill(ui, "Cancel", pal::RED).clicked() {
+                ui.label(RichText::new("Waiting for administrator approval…").color(pal::GOLD()));
+                if theme::pill(ui, "Cancel", pal::RED()).clicked() {
                     disconnect(app);
                 }
             }
             State::Linking => {
-                ui.label(RichText::new("Linking to the phone…").color(pal::GOLD));
-                if theme::pill(ui, "Cancel", pal::RED).clicked() {
+                ui.label(RichText::new("Linking to the phone…").color(pal::GOLD()));
+                if theme::pill(ui, "Cancel", pal::RED()).clicked() {
                     disconnect(app);
                 }
             }
             State::Up(s) => {
                 ui.label(
-                    RichText::new("CONNECTED THROUGH THE PHONE").font(theme::display_bold(18.0)).color(pal::GREEN),
+                    RichText::new("CONNECTED THROUGH THE PHONE").font(theme::display_bold(18.0)).color(pal::GREEN()),
                 );
-                ui.label(RichText::new(traffic(s.flows as u64, s.up, s.down)).color(pal::BLUE));
-                if theme::pill(ui, "Disconnect", pal::RED).clicked() {
+                ui.label(RichText::new(traffic(s.flows as u64, s.up, s.down)).color(pal::BLUE()));
+                if theme::pill(ui, "Disconnect", pal::RED()).clicked() {
                     disconnect(app);
                 }
             }
             State::Stopping => {
-                ui.label(RichText::new("Disconnecting and restoring network settings…").color(pal::GOLD));
+                ui.label(RichText::new("Disconnecting and restoring network settings…").color(pal::GOLD()));
             }
         }
 
@@ -437,7 +437,7 @@ fn computer_ui(app: &mut App, ui: &mut Ui) {
             }
             let (phone, dns) = app.client.with_settings(|s| (s.app.relay_phone.clone(), s.app.relay_dns.clone()));
             egui::Grid::new("relay-computer").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-                ui.label(RichText::new("PHONE").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("PHONE").font(theme::display(15.0)).color(pal::LAVENDER()));
                 let mut edit = phone.clone();
                 let hint = slipstream_relay::proto::PHONE_IP.to_string();
                 if ui.add_enabled(editable, theme::text_input(&mut edit).hint_text(hint).desired_width(180.0)).changed()
@@ -445,7 +445,7 @@ fn computer_ui(app: &mut App, ui: &mut Ui) {
                     app.client.update_settings(move |s| s.app.relay_phone = edit.trim().to_string());
                 }
                 ui.end_row();
-                ui.label(RichText::new("DNS").font(theme::display(15.0)).color(pal::LAVENDER));
+                ui.label(RichText::new("DNS").font(theme::display(15.0)).color(pal::LAVENDER()));
                 let mut edit = dns.clone();
                 if ui
                     .add_enabled(editable, theme::text_input(&mut edit).hint_text("1.1.1.1").desired_width(180.0))
@@ -458,11 +458,11 @@ fn computer_ui(app: &mut App, ui: &mut Ui) {
             ui.label(
                 RichText::new("Leave these empty for Android's usual address and Cloudflare's DNS.")
                     .small()
-                    .color(pal::DIM),
+                    .color(pal::DIM()),
             );
             let bad = |v: &str| !v.is_empty() && v.parse::<std::net::IpAddr>().is_err();
             if bad(&phone) || bad(&dns) {
-                ui.label(RichText::new("Not an IP address: the usual one is used instead.").color(pal::RED));
+                ui.label(RichText::new("Not an IP address: the usual one is used instead.").color(pal::RED()));
             }
         }
         if !state.idle() {

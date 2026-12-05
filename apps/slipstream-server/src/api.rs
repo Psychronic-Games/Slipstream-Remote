@@ -152,6 +152,7 @@ pub async fn handle(
                 "relays": relays,
                 "motd": app.motd,
                 "org": app.org_name,
+                "theme": app.theme.key(),
                 "public_relays": app.public_relays,
                 "discovery": app.discovery,
             }))

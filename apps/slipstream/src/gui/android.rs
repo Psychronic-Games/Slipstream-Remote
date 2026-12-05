@@ -156,7 +156,7 @@ pub fn hosting_panel(ui: &mut egui::Ui) {
     ui.label(
         egui::RichText::new(if sharing { "SCREEN SHARING ACTIVE" } else { "PHONE HOST · READY TO SET UP" })
             .font(theme::display(18.0))
-            .color(if sharing { pal::GREEN } else { pal::CYAN }),
+            .color(if sharing { pal::GREEN() } else { pal::CYAN() }),
     );
     ui.label(
         egui::RichText::new(if control {
@@ -164,38 +164,40 @@ pub fn hosting_panel(ui: &mut egui::Ui) {
         } else {
             "1 · Enable Slipstream Remote control in Accessibility for taps, swipes and typing."
         })
-        .color(pal::DIM),
+        .color(pal::DIM()),
     );
     let mut action = None;
-    if !control && theme::pill(ui, "Enable remote control", pal::BLUE).clicked() {
+    if !control && theme::pill(ui, "Enable remote control", pal::BLUE()).clicked() {
         action = Some(0);
     }
     if !control {
-        ui.label(egui::RichText::new("If Android blocks the switch: App info → menu → Allow restricted settings, then return to Accessibility.").small().color(pal::DIM));
-        if theme::pill(ui, "App info", pal::LAVENDER).clicked() {
+        ui.label(egui::RichText::new("If Android blocks the switch: App info → menu → Allow restricted settings, then return to Accessibility.").small().color(pal::DIM()));
+        if theme::pill(ui, "App info", pal::LAVENDER()).clicked() {
             action = Some(3);
         }
     }
-    ui.label(egui::RichText::new("2 · Start sharing, approve Android's prompt, then connect from your PC with the ID and password above. Without accessibility, sharing is view-only.").color(pal::TEXT));
+    ui.label(egui::RichText::new("2 · Start sharing, approve Android's prompt, then connect from your PC with the ID and password above. Without accessibility, sharing is view-only.").color(pal::TEXT()));
     if theme::pill(
         ui,
         if sharing { "Stop sharing" } else { "Start sharing" },
-        if sharing { pal::RED } else { pal::GREEN },
+        if sharing { pal::RED() } else { pal::GREEN() },
     )
     .clicked()
     {
         action = Some(if sharing { 2 } else { 1 });
     }
     ui.label(
-        egui::RichText::new("Sharing runs in the background. Tap its notification to return.").small().color(pal::DIM),
+        egui::RichText::new("Sharing runs in the background. Tap its notification to return.")
+            .small()
+            .color(pal::DIM()),
     );
     if let Some(action) = action
         && let Err(e) = slipstream_platform::android::action(action)
     {
-        ui.label(egui::RichText::new(format!("Could not open phone setup: {e}")).color(pal::RED));
+        ui.label(egui::RichText::new(format!("Could not open phone setup: {e}")).color(pal::RED()));
     }
     if !message.is_empty() {
-        ui.label(egui::RichText::new(message).small().color(pal::DIM));
+        ui.label(egui::RichText::new(message).small().color(pal::DIM()));
     }
     ui.add_space(10.0);
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));

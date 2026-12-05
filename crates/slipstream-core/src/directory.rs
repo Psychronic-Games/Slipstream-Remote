@@ -118,6 +118,9 @@ pub struct Hello {
     /// Organisation running this station.
     #[serde(default)]
     pub org: Option<String>,
+    /// The theme of the station's pages, which its apps follow by default.
+    #[serde(default)]
+    pub theme: Option<String>,
     /// Whether clients may fall back to public relays.
     #[serde(default = "yes")]
     pub public_relays: bool,

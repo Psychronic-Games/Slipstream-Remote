@@ -58,6 +58,26 @@ input[type=checkbox], input[type=radio] { accent-color: var(--orange); width: 18
 input[type=text], input[type=password], input[type=number], textarea, select {
   background: var(--n-04060c); color: var(--tan); border: 1.5px solid rgba(var(--glow),.7); border-radius: 16px;
   padding: 8px 14px; font: 17px "Barlow Semi Condensed", system-ui, sans-serif; width: 100%; max-width: 480px; }
+/* Dropdowns in the console's own look, list and all, where the browser can
+   draw them from CSS (appearance: base-select; Chromium 135 on). Elsewhere
+   the list is the system's, dark at least (color-scheme). */
+html { color-scheme: dark; }
+select { cursor: pointer; }
+select option { background: var(--n-04060c); color: var(--tan); }
+@supports (appearance: base-select) {
+  select:not([multiple], [size]), select:not([multiple], [size])::picker(select) { appearance: base-select; }
+  select:not([multiple], [size]) { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; }
+  select:not([multiple], [size]):hover, select:not([multiple], [size]):open { border-color: var(--orange); box-shadow: 0 0 12px rgba(var(--glow),.3); }
+  select::picker-icon { content: "▾"; color: var(--orange); transition: rotate .15s; }
+  select:open::picker-icon { rotate: 180deg; }
+  select::picker(select) { background: var(--panel); color: var(--tan); border: 1.5px solid var(--orange); border-radius: 14px;
+    padding: 6px; margin-top: 4px; box-shadow: 0 8px 28px #000b, 0 0 18px rgba(var(--glow),.25); max-height: min(60vh, 420px); }
+  select option { background: transparent; padding: 6px 14px; border-radius: 12px; font: inherit; }
+  select option::checkmark { display: none; }
+  select option:is(:hover, :focus-visible) { background: rgba(var(--glow),.22); outline: none; }
+  select option:checked { background: var(--orange); color: var(--on-accent); }
+  select option:disabled { color: var(--dim); }
+}
 label { display: block; margin: 12px 0 4px; }
 .technician-choices { min-width: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--dim); margin: 8px 0; padding: 6px 10px; }
 .technician-choices label { margin: 4px 0; overflow-wrap: anywhere; }

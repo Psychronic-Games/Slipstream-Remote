@@ -764,12 +764,20 @@ async fn run_directory(
         let fresh = s.server.relays != relays
             || s.server.org_name != hello.org
             || s.server.station_allows_public_relays != hello.public_relays
-            || s.server.station_approves_links != hello.approve_links;
+            || s.server.station_approves_links != hello.approve_links
+            || s.server.station_theme != hello.theme;
         let drop_public = s.server.public_relays_enabled() && !hello.public_relays;
         s.server.relays = relays.clone();
         s.server.org_name = hello.org.clone();
         s.server.station_allows_public_relays = hello.public_relays;
         s.server.station_approves_links = hello.approve_links;
+        // Short and plain: it's a name the app looks up, never shown or run.
+        s.server.station_theme =
+            hello.theme.clone().filter(|t| t.len() <= 32 && t.bytes().all(|b| b.is_ascii_lowercase()));
+        if fresh {
+            // The window follows its station's theme.
+            inner.settings_revision.fetch_add(1, Ordering::AcqRel);
+        }
         (fresh, drop_public)
     };
     if new_relays {

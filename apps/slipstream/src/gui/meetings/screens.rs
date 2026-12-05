@@ -97,9 +97,9 @@ pub(super) fn ui(meetings: &mut Meetings, app: &App, ctx: &egui::Context) {
     };
     let mut close = false;
     let mut chosen = None;
-    theme::modal("meeting-screen-picker", pal::BLUE).show(ctx, |ui| {
+    theme::modal("meeting-screen-picker", pal::BLUE()).show(ctx, |ui| {
         ui.set_width(theme::dialog_width(ctx, 540.0));
-        if theme::window_header(ui, "Choose a screen", pal::BLUE).close {
+        if theme::window_header(ui, "Choose a screen", pal::BLUE()).close {
             close = true;
         }
         ui.label("Thumbnails are visible only to you. Choose a screen, then confirm to share it.");
@@ -110,7 +110,7 @@ pub(super) fn ui(meetings: &mut Meetings, app: &App, ctx: &egui::Context) {
             });
         }
         if let Some(error) = &picker.error {
-            ui.label(RichText::new(error).color(pal::GOLD));
+            ui.label(RichText::new(error).color(pal::GOLD()));
         }
         if picker.job.is_none() && picker.choices.is_empty() && picker.error.is_none() {
             ui.label("No screens are available. Refresh the list to try again.");
@@ -123,8 +123,8 @@ pub(super) fn ui(meetings: &mut Meetings, app: &App, ctx: &egui::Context) {
                 for display in &picker.choices {
                     let selected = picker.selected == Some(display.index);
                     let response = egui::Frame::new()
-                        .fill(if selected { pal::VIOLET } else { pal::PANEL })
-                        .stroke(egui::Stroke::new(if selected { 2.0 } else { 1.0 }, pal::BLUE))
+                        .fill(if selected { pal::VIOLET() } else { pal::PANEL() })
+                        .stroke(egui::Stroke::new(if selected { 2.0 } else { 1.0 }, pal::BLUE()))
                         .corner_radius(6.0)
                         .inner_margin(8.0)
                         .show(ui, |ui| {
@@ -151,7 +151,7 @@ pub(super) fn ui(meetings: &mut Meetings, app: &App, ctx: &egui::Context) {
                                         "Loading preview…"
                                     },
                                     theme::body(14.0),
-                                    pal::TAN,
+                                    pal::TAN(),
                                 );
                             }
                         })
@@ -178,14 +178,14 @@ pub(super) fn ui(meetings: &mut Meetings, app: &App, ctx: &egui::Context) {
         ui.add_space(10.0);
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(picker.selected.is_some(), |ui| {
-                if theme::pill(ui, "Share selected screen", pal::GREEN).clicked() {
+                if theme::pill(ui, "Share selected screen", pal::GREEN()).clicked() {
                     chosen = picker.choices.iter().find(|d| Some(d.index) == picker.selected).cloned();
                 }
             });
-            if theme::pill(ui, "Cancel", pal::PEACH).clicked() {
+            if theme::pill(ui, "Cancel", pal::PEACH()).clicked() {
                 close = true;
             }
-            if picker.job.is_none() && theme::pill(ui, "Refresh screens", pal::BLUE).clicked() {
+            if picker.job.is_none() && theme::pill(ui, "Refresh screens", pal::BLUE()).clicked() {
                 *picker = Picker::new(app, ctx);
             }
         });
@@ -221,11 +221,11 @@ fn arrangement(picker: &mut Picker, ui: &mut Ui) {
                 .shrink(3.0);
         let selected = picker.selected == Some(display.index);
         let response = ui.interact(rect, ui.scope_id().with(("screen-map", display.index)), egui::Sense::click());
-        ui.painter().rect_filled(rect, 5.0, if selected { pal::BLUE } else { pal::PANEL });
+        ui.painter().rect_filled(rect, 5.0, if selected { pal::BLUE() } else { pal::PANEL() });
         ui.painter().rect_stroke(
             rect,
             5.0,
-            egui::Stroke::new(if selected || response.hovered() { 2.0 } else { 1.0 }, pal::BLUE),
+            egui::Stroke::new(if selected || response.hovered() { 2.0 } else { 1.0 }, pal::BLUE()),
             egui::StrokeKind::Inside,
         );
         if let Some(texture) = picker.thumbnails.get(&display.index) {
@@ -238,13 +238,13 @@ fn arrangement(picker: &mut Picker, ui: &mut Ui) {
             );
         }
         let badge = egui::Rect::from_min_size(rect.min + egui::vec2(5.0, 5.0), egui::vec2(26.0, 28.0));
-        ui.painter().rect_filled(badge, 3.0, pal::PANEL);
+        ui.painter().rect_filled(badge, 3.0, pal::PANEL());
         ui.painter().text(
             badge.center(),
             egui::Align2::CENTER_CENTER,
             (display.index + 1).to_string(),
             theme::display(24.0),
-            if selected { egui::Color32::BLACK } else { pal::TAN },
+            if selected { egui::Color32::BLACK } else { pal::TAN() },
         );
         let hint = picker
             .preview_errors

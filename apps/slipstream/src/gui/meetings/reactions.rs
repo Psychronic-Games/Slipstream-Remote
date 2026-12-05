@@ -150,7 +150,7 @@ pub fn picker(ui: &mut Ui, expanded: &mut bool) -> Option<u8> {
         }
         if !*expanded
             && ui
-                .add(egui::Button::new(RichText::new("+").size(20.0).color(pal::TAN)).frame(false))
+                .add(egui::Button::new(RichText::new("+").size(20.0).color(pal::TAN())).frame(false))
                 .on_hover_text("More reactions")
                 .clicked()
         {
