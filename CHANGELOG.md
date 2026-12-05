@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.42.2 — 2026-12-04
+
 - **The frame rate shown is the one you see.** The counter gave the
   pictures received in the last second. A computer sends a picture only
   when its screen changes, and since 0.41 not for the pointer either, so

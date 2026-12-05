@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-04, at **0.42.1** (build 242, published 2026-12-04).
+*Updated 2026-12-04, at **0.42.2** (build 244, published 2026-12-04).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 

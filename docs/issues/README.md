@@ -1,6 +1,6 @@
 # Open issues
 
-The work queue, reviewed 2026-12-04 against published **0.42.1, build 242**. Each
+The work queue, reviewed 2026-12-04 against published **0.42.2, build 244**. Each
 file is one issue: background, tasks or a test checklist, a "done when" where
 it applies, and pointers into the code.
 The repository is public on GitHub, but these haven't been filed there yet:
