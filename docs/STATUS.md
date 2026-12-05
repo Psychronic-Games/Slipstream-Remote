@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-04, at **0.41.0** (build 238, published 2026-12-04).
+*Updated 2026-12-04, at **0.42.0** (build 240, published 2026-12-04).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -87,6 +87,9 @@ zoom limit that follows the remote screen's size.
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.42.0**: themes in the app (Wasteland beside LCARS, chosen under
+  Config → Theme or taken from the station, whose `hello` names its
+  theme); station dropdown lists drawn in the page's look.
 - **0.41.0**: the remote pointer drawn by the viewer, under its own mouse
   (Windows and X11 hosts send its shape and position apart from the
   picture); station themes (Wasteland beside LCARS, per station and per

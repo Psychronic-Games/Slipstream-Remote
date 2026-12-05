@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.42.0 — 2026-12-04
+
 - **Themes in the app.** The app can wear the stations' **Wasteland**
   theme: green phosphor, terminal lettering (VT323 and Share Tech Mono),
   square corners, amber warnings and faint scanlines (never over a remote
