@@ -318,14 +318,26 @@ fn square(shape: &mut egui::Shape) {
 /// A remote screen is on view in this window: no glass over it this frame
 /// (scanlines across someone's desktop only make it harder to read).
 pub fn clear_glass(ctx: &egui::Context) {
-    let frame = ctx.cumulative_pass_nr();
-    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(("theme-clear-glass", ctx.viewport_id())), frame));
+    if current() != Theme::Wasteland {
+        return;
+    }
+    // Everything asked of the context first: asking it anything inside
+    // `data_mut` waits on the lock that call holds, for ever (0.42.0 froze
+    // every session at its first picture this way).
+    let (id, frame) = (glass_cleared_id(ctx), ctx.cumulative_pass_nr());
+    ctx.data_mut(|d| d.insert_temp(id, frame));
+}
+
+/// Where a window notes the frame it showed a remote screen in.
+fn glass_cleared_id(ctx: &egui::Context) -> egui::Id {
+    egui::Id::unique(("theme-clear-glass", ctx.viewport_id()))
 }
 
 /// Wasteland's glass: faint scanlines over the whole window. One mesh and
 /// a three-pixel texture, repeated; it never takes input.
 fn glass(ctx: &egui::Context) {
-    let cleared = ctx.data(|d| d.get_temp::<u64>(egui::Id::unique(("theme-clear-glass", ctx.viewport_id()))));
+    let id = glass_cleared_id(ctx);
+    let cleared = ctx.data(|d| d.get_temp::<u64>(id));
     if cleared == Some(ctx.cumulative_pass_nr()) {
         return;
     }
