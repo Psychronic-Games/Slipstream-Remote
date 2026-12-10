@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.44.0 — 2026-12-09
+
 - **Copy long text over there, paste it here.** Text copied on the remote
   computer over 1 MB (a long log in Notepad, say) was left behind, because
   it would have held up the mouse and the picture while it came over. It
