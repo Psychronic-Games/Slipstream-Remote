@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.43.2 — 2026-12-09
+
 - **Copying the same files again on a Windows computer counts.** Files
   already on its clipboard when the link started (copied earlier, or before
   an update restarted Slipstream) didn't come through when copied again,
