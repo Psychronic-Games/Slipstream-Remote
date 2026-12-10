@@ -971,6 +971,7 @@ async fn session_loop(
                 Clip::Files(_) => {}
             }},
             Some((items, total_bytes, file_count)) = summary_rx.recv() => {
+                info!(file_count, total_bytes, "files copied here, offered to the viewer");
                 if viewing.get() {
                     write_msg(&mut send, &HostMsg::Clipboard(ClipboardData::Files { items, total_bytes, file_count })).await?;
                 }

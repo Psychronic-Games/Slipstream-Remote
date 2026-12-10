@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-09, at **0.43.1** (build 248, published 2026-12-09).
+*Updated 2026-12-09, at **0.43.2** (build 251, published 2026-12-09).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -14,7 +14,7 @@ downloads) and a private station. The main features (sessions, files,
 clipboard, sound, chat, support tools, meetings, technician accounts, remote
 management, Subspace Relay, the Windows and Linux services, the Android
 viewer/host, signed self-updates) are implemented and covered by automated
-end-to-end tests: 289 workspace tests, station PHP/Node regressions, Wine
+end-to-end tests: 290 workspace tests, station PHP/Node regressions, Wine
 checks for the Windows build, native UI audits and slow-link sweeps
 (`scripts/test-slow-link.py`). CI builds and tests every push on Linux,
 Windows and macOS, with rustfmt and strict Clippy on Linux.
@@ -117,12 +117,19 @@ host passed under Wine. Explorer renders its copied files on request and,
 it seems, not for the service's SYSTEM host. **0.43.1** reads them as the
 signed-in user (`desktop_shell::clipboard_files`, through PowerShell's
 `Clipboard.GetFileDropList`, once per clipboard change); to confirm on that
-laptop.
+laptop. With 0.43.1 the copy still didn't arrive: the driver had stayed on
+the laptop's clipboard since the earlier attempts, so when the updated host
+started it was its "starting" content, and copying the same file again
+looked unchanged. **0.43.2** counts a new Windows clipboard sequence number
+with files as a new copy even when they're the same, and logs each read
+and offer.
 
 ## Recent releases
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.43.2**: the same files copied again on Windows are sent again;
+  the service logs copied-file reads and offers.
 - **0.43.1**: files copied in Explorer under the Windows service reach the
   viewer (read as the signed-in user).
 - **0.43.0**: copy on the remote computer and paste anywhere on a Linux

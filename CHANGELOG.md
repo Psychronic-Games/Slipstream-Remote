@@ -13,6 +13,15 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Copying the same files again on a Windows computer counts.** Files
+  already on its clipboard when the link started (copied earlier, or before
+  an update restarted Slipstream) didn't come through when copied again,
+  because they looked unchanged. Every new Ctrl+C (or *Copy*) of files is
+  now sent, the same ones included.
+- The Windows service's log notes each copy of files it reads, and each
+  one it offers to the viewing computer, so a copy that doesn't arrive
+  shows where it stopped.
+
 ## 0.43.1 — 2026-12-09
 
 - **Files copied on a Windows computer with the service come through.**

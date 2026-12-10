@@ -31,6 +31,11 @@ pub enum ClipboardSource {
 trait Backend {
     fn get(&mut self) -> Option<Clip>;
     fn set(&mut self, clip: Clip);
+    /// A number that changes with every copy, even of the same thing
+    /// again, where the system keeps one (Windows).
+    fn generation(&mut self) -> Option<u32> {
+        None
+    }
 }
 
 struct MemoryBackend(Arc<Mutex<Option<Clip>>>);
@@ -51,6 +56,11 @@ struct SystemBackend(arboard::Clipboard);
 impl Backend for SystemBackend {
     fn get(&mut self) -> Option<Clip> {
         read(&mut self.0)
+    }
+    #[cfg(target_os = "windows")]
+    fn generation(&mut self) -> Option<u32> {
+        // SAFETY: a plain query; 0 means no access to the clipboard.
+        Some(unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() }).filter(|&n| n != 0)
     }
     fn set(&mut self, clip: Clip) {
         let r = match clip {
@@ -95,7 +105,13 @@ fn read_as_user(cb: &mut arboard::Clipboard, reader: fn() -> Option<Vec<PathBuf>
     {
         return clip.clone();
     }
-    let clip = reader().filter(|f| !f.is_empty()).map(Clip::Files);
+    let files = reader();
+    tracing::info!(
+        sequence,
+        files = files.as_ref().map(Vec::len),
+        "files copied on this computer, read as the signed-in user"
+    );
+    let clip = files.filter(|f| !f.is_empty()).map(Clip::Files);
     *seen = Some((sequence, clip.clone()));
     clip
 }
@@ -193,6 +209,10 @@ fn worker(mut cb: Box<dyn Backend>, rx: mpsc::Receiver<SetRequest>, on_change: U
     // Whatever is on the clipboard at start is not "new", and neither is
     // what we put there ourselves (no echo back to the remote side).
     let mut last = cb.get();
+    // Files copied again are new, even the same ones (they may have been
+    // on the clipboard since before the link): where the system numbers
+    // its copies, a new number counts.
+    let mut seen = cb.generation();
     loop {
         match rx.recv_timeout(Duration::from_millis(400)) {
             Ok((clip, done)) => {
@@ -200,17 +220,21 @@ fn worker(mut cb: Box<dyn Backend>, rx: mpsc::Receiver<SetRequest>, on_change: U
                     cb.set(clip.clone());
                     last = Some(clip);
                 }
+                seen = cb.generation();
                 if let Some(done) = done {
                     let _ = done.send(());
                 }
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                if let Some(clip) = cb.get()
-                    && last.as_ref() != Some(&clip)
-                {
-                    last = Some(clip.clone());
-                    if on_change.send(clip).is_err() {
-                        return;
+                let generation = cb.generation();
+                if let Some(clip) = cb.get() {
+                    let copied_again = generation.is_some() && generation != seen && matches!(clip, Clip::Files(_));
+                    seen = generation;
+                    if last.as_ref() != Some(&clip) || copied_again {
+                        last = Some(clip.clone());
+                        if on_change.send(clip).is_err() {
+                            return;
+                        }
                     }
                 }
             }
@@ -225,6 +249,56 @@ fn worker(mut cb: Box<dyn Backend>, rx: mpsc::Receiver<SetRequest>, on_change: U
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A clipboard that numbers its copies, as Windows does.
+    struct Numbered(Arc<Mutex<(Option<Clip>, u32)>>);
+
+    impl Backend for Numbered {
+        fn get(&mut self) -> Option<Clip> {
+            self.0.lock().unwrap().0.clone()
+        }
+        fn set(&mut self, clip: Clip) {
+            let mut c = self.0.lock().unwrap();
+            *c = (Some(clip), c.1 + 1);
+        }
+        fn generation(&mut self) -> Option<u32> {
+            Some(self.0.lock().unwrap().1)
+        }
+    }
+
+    /// Files copied again count, even the same ones already there when the
+    /// link started; text copied again, our own pastes and the starting
+    /// content don't.
+    #[test]
+    fn files_copied_again_are_news() {
+        let files = Clip::Files(vec![PathBuf::from("C:\\Users\\me\\driver.exe")]);
+        let state = Arc::new(Mutex::new((Some(files.clone()), 1)));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let (set_tx, set_rx) = mpsc::channel();
+        let backend = Numbered(state.clone());
+        let worker = thread::spawn(move || worker(Box::new(backend), set_rx, tx));
+        let copy = |clip: Clip| {
+            let mut c = state.lock().unwrap();
+            *c = (Some(clip), c.1 + 1);
+        };
+        let next = |rx: &mut tokio::sync::mpsc::UnboundedReceiver<Clip>| {
+            thread::sleep(Duration::from_millis(900));
+            rx.try_recv().ok()
+        };
+        assert_eq!(next(&mut rx), None, "what was there at the start isn't news");
+        copy(files.clone());
+        assert_eq!(next(&mut rx), Some(files.clone()), "the same files copied again");
+        copy(Clip::Text("hello".into()));
+        assert_eq!(next(&mut rx), Some(Clip::Text("hello".into())));
+        copy(Clip::Text("hello".into()));
+        assert_eq!(next(&mut rx), None, "the same text again isn't");
+        let pasted = Clip::Files(vec![PathBuf::from("C:\\paste\\a.txt")]);
+        set_tx.send((pasted, None)).unwrap();
+        assert_eq!(next(&mut rx), None, "our own paste doesn't echo");
+        drop(set_tx);
+        drop(rx);
+        worker.join().unwrap();
+    }
 
     /// Real system clipboard round trip (touches your clipboard; restores it).
     /// `cargo test -p slipstream-platform system_clipboard -- --ignored --nocapture`
