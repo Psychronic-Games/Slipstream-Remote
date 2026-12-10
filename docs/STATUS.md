@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-09, at **0.43.0** (build 246, published 2026-12-09).
+*Updated 2026-12-09, at **0.43.1** (build 248, published 2026-12-09).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -111,11 +111,20 @@ day), and the user found sessions "smoother than ever" after it.
 
 None of the Windows parts of 0.43.0 has run on real Windows yet (built and
 linted for Windows only); the user is testing it with their own station.
+Their first finding: files copied in Explorer on a Windows computer with
+the service never reached the viewer (text did), though the same 0.43.0
+host passed under Wine. Explorer renders its copied files on request and,
+it seems, not for the service's SYSTEM host. **0.43.1** reads them as the
+signed-in user (`desktop_shell::clipboard_files`, through PowerShell's
+`Clipboard.GetFileDropList`, once per clipboard change); to confirm on that
+laptop.
 
 ## Recent releases
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.43.1**: files copied in Explorer under the Windows service reach the
+  viewer (read as the signed-in user).
 - **0.43.0**: copy on the remote computer and paste anywhere on a Linux
   viewer at any size, fetched as pasted, with a progress bar; Windows apps
   finish setting up (the service) at first start when their station asks;

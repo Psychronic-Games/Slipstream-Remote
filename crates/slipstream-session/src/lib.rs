@@ -11,6 +11,13 @@ mod accounts;
 pub mod approval;
 #[cfg(target_os = "linux")]
 pub mod clipfs;
+
+/// The Windows service's host: files copied in Explorer are read as the
+/// signed-in user (SYSTEM gets none; see `slipstream_platform::clipboard`).
+#[cfg(windows)]
+pub fn read_copied_files_as_user() {
+    slipstream_platform::clipboard::read_files_as_user(desktop_shell::clipboard_files);
+}
 pub mod files;
 pub mod fsops;
 mod host;

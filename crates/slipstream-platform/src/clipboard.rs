@@ -63,9 +63,50 @@ impl Backend for SystemBackend {
     }
 }
 
+/// Under the Windows service the host runs as SYSTEM in the user's
+/// session. Text copied there comes through, but files copied in Explorer
+/// don't: Explorer hands its file list over only when asked, and not to
+/// SYSTEM. The service registers a reader that asks as the signed-in user.
+#[cfg(target_os = "windows")]
+static USER_FILE_LIST: std::sync::OnceLock<fn() -> Option<Vec<PathBuf>>> = std::sync::OnceLock::new();
+
+/// Windows service host: read copied files through `reader`, which asks as
+/// the signed-in user (see [`USER_FILE_LIST`]).
+#[cfg(target_os = "windows")]
+pub fn read_files_as_user(reader: fn() -> Option<Vec<PathBuf>>) {
+    let _ = USER_FILE_LIST.set(reader);
+}
+
+/// Copied files through the signed-in user, once per clipboard change (the
+/// clipboard is checked every 400 ms; the reader starts a process).
+#[cfg(target_os = "windows")]
+fn read_as_user(cb: &mut arboard::Clipboard, reader: fn() -> Option<Vec<PathBuf>>) -> Option<Clip> {
+    use windows_sys::Win32::System::DataExchange::{GetClipboardSequenceNumber, IsClipboardFormatAvailable};
+    const CF_HDROP: u32 = 15;
+    static SEEN: Mutex<Option<(u32, Option<Clip>)>> = Mutex::new(None);
+    // SAFETY: plain queries; neither opens the clipboard nor asks its owner.
+    let (sequence, files) = unsafe { (GetClipboardSequenceNumber(), IsClipboardFormatAvailable(CF_HDROP) != 0) };
+    if !files {
+        return cb.get_text().ok().map(Clip::Text);
+    }
+    let mut seen = SEEN.lock().unwrap();
+    if let Some((s, clip)) = &*seen
+        && *s == sequence
+    {
+        return clip.clone();
+    }
+    let clip = reader().filter(|f| !f.is_empty()).map(Clip::Files);
+    *seen = Some((sequence, clip.clone()));
+    clip
+}
+
 /// Files first: file managers often put the paths up as text as well.
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn read(cb: &mut arboard::Clipboard) -> Option<Clip> {
+    #[cfg(target_os = "windows")]
+    if let Some(reader) = USER_FILE_LIST.get() {
+        return read_as_user(cb, *reader);
+    }
     match cb.get().file_list() {
         Ok(files) if !files.is_empty() => Some(Clip::Files(files)),
         _ => cb.get_text().ok().map(Clip::Text),

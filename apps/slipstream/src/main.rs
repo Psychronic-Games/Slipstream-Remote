@@ -388,6 +388,7 @@ fn main() -> anyhow::Result<()> {
             }
             ServiceCmd::Host => {
                 slipstream_platform::windesk::set_follow_input_desktop(true);
+                slipstream_session::read_copied_files_as_user();
                 rt.block_on(cli::host(false, None, true))
             }
         },

@@ -13,6 +13,14 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Files copied on a Windows computer with the service come through.**
+  Copied in Explorer (Ctrl+C or *Copy*), they never reached your computer,
+  so Ctrl+V there pasted whatever text was on your clipboard before (on a
+  Linux desktop, a "Paste Clipboard Content" box). Copied text was fine.
+  The service sees the screen as Windows' own system account, and Explorer
+  doesn't hand its copied files to that account; the service now asks as
+  the signed-in user. Only that computer needs this version.
+
 ## 0.43.0 — 2026-12-09
 
 - **Copy files over there, paste them anywhere here, at any size (Linux).**

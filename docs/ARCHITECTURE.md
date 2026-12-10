@@ -209,6 +209,12 @@ gets the new password only.
   session only sends the keystroke. The folder is unmounted when the app
   quits; a crashed app's is swept on the next mount. Without FUSE the
   copy is fetched up front (64 MB at most) as before.
+* **Copied files under the Windows service:** its host runs as SYSTEM, and
+  Explorer's copied files (CF_HDROP, rendered on request) don't reach it,
+  though text does. When `IsClipboardFormatAvailable(CF_HDROP)` says files
+  are there, the host reads the list as the signed-in user (PowerShell's
+  `Clipboard.GetFileDropList` under their token), once per
+  `GetClipboardSequenceNumber`.
 * **Tunnels:** `StreamOpen::Tunnel { host, port }` asks the host to
   connect to `host:port` (10 s timeout); after `Ready` the stream carries
   that TCP connection's bytes both ways, half-closes included. The viewer

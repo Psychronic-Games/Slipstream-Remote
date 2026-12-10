@@ -13,7 +13,7 @@ pub fn folder_under_cursor() -> Option<std::path::PathBuf> {
 }
 
 #[cfg(windows)]
-pub use native::{create_user_readable_dir, drop_folder, open_web, service_user_folders};
+pub use native::{clipboard_files, create_user_readable_dir, drop_folder, open_web, service_user_folders};
 
 #[cfg(windows)]
 pub fn folder_under_cursor() -> Option<std::path::PathBuf> {
@@ -271,6 +271,32 @@ mod native {
         }
     }
 
+    /// Files copied on the clipboard, as the signed-in user's own shell
+    /// sees them (the service's SYSTEM host gets none from Explorer). One
+    /// path a line, UTF-8; `None` without a signed-in user or on failure.
+    pub fn clipboard_files() -> Option<Vec<PathBuf>> {
+        let user = interactive_user().ok().flatten()?;
+        let script = "$ErrorActionPreference='Stop';\
+             [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding $false;\
+             Add-Type -AssemblyName System.Windows.Forms;\
+             foreach($f in [System.Windows.Forms.Clipboard]::GetFileDropList()){[Console]::WriteLine($f)}";
+        match user_query(&powershell(), script, &user, true) {
+            Ok(out) => Some(
+                String::from_utf8_lossy(&out)
+                    .trim_start_matches('\u{feff}')
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty())
+                    .map(PathBuf::from)
+                    .collect(),
+            ),
+            Err(e) => {
+                tracing::warn!("reading copied files as the signed-in user: {e:#}");
+                None
+            }
+        }
+    }
+
     /// The signed-in user's folders, when the service hosts: it runs as
     /// SYSTEM, whose own profile (`C:\Windows\System32\config\systemprofile`)
     /// nobody at the computer can see. `None` when this process runs as the
@@ -442,7 +468,7 @@ mod native {
             }
             let application = wide(&exe.to_string_lossy());
             let mut command =
-                wide(&format!("\"{}\" -NoProfile -NonInteractive -Command \"{}\"", exe.display(), script));
+                wide(&format!("\"{}\" -NoProfile -NonInteractive -STA -Command \"{}\"", exe.display(), script));
             let desktop = wide("winsta0\\default");
             // Limit inheritance to this output pipe, never other service
             // handles or another simultaneous drop's private pipe.
