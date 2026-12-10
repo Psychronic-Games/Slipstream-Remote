@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.43.0 — 2026-12-09
+
 - **Copy files over there, paste them anywhere here, at any size (Linux).**
   Ctrl+C on the remote computer, then Ctrl+V on your desktop, in Dolphin
   or any file manager: the files come over as they're pasted, straight to
