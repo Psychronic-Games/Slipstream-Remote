@@ -74,7 +74,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
         ui.add_space(16.0);
         connect_panel(app, ui);
     }
-    // Recents (at most 12) above saved devices, which can run as long as
+    // Recents (at most 20) above saved devices, which can run as long as
     // they like without pushing recents out of sight.
     ui.add_space(20.0);
     recent_panel(app, ui);
@@ -538,7 +538,7 @@ fn recent_panel(app: &mut App, ui: &mut Ui) {
             return;
         }
         ui.horizontal_wrapped(|ui| {
-            for r in recent.iter().take(12) {
+            for r in recent.iter().take(20) {
                 let (rect, resp) = ui.allocate_exact_size(vec2(220.0, 62.0), Sense::click());
                 let painter = ui.painter();
                 let hovered = resp.hovered();

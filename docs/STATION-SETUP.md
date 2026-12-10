@@ -137,6 +137,11 @@ On the **Settings** tab:
   computer's one-time password wait until someone there presses **Allow**,
   next to a warning about phone scams. Unattended passwords never ask. Turn it
   on if your clients are often talked through connecting by phone.
+- **Finish setting up Windows apps when they're first opened**: your Windows
+  apps install the Slipstream service the first time they're opened, so you
+  can also reach administrator prompts and the sign-in screen. The person
+  at the computer answers Windows' permission prompt once (it's asked only
+  once); the app calls it finishing setup. Off by default.
 - **Install new Slipstream releases automatically** (on by default): see
   [Updates](#updates) below.
 - **Message shown in every app**: e.g. "Call us on 555-0100 before connecting".

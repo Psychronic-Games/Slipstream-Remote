@@ -319,6 +319,7 @@ switch ($action) {
             'private' => !empty($_POST['private']),
             'public_relays' => !empty($_POST['public_relays']),
             'approve_links' => !empty($_POST['approve_links']),
+            'setup_service' => !empty($_POST['setup_service']),
             'auto_update' => !empty($_POST['auto_update']),
             'theme' => slip_theme_key($_POST['theme'] ?? null) ?: SLIP_THEME_DEFAULT,
         ];
@@ -1034,6 +1035,10 @@ slip_page_start('Station admin', '../', 'admin-console', $admin);
       <label><input type="checkbox" name="approve_links" value="1" <?= !empty($station['approve_links']) ? 'checked' : '' ?>>
         Ask the person at the computer to allow links made with its one-time password (unattended passwords never ask;
         Slipstream Public always asks)</label>
+      <label><input type="checkbox" name="setup_service" value="1" <?= !empty($station['setup_service']) ? 'checked' : '' ?>>
+        Finish setting up Windows apps when they're first opened, so technicians can also reach administrator
+        prompts and the sign-in screen (the person at the computer answers Windows' permission prompt once;
+        this installs the Slipstream service)</label>
       <label><input type="checkbox" name="auto_update" value="1" <?= slip_update_auto() ? 'checked' : '' ?>>
         Install new Slipstream releases automatically (checked on GitHub every 6 hours, signature-verified)</label>
       <label class="k">Download page password (optional)</label>

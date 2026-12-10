@@ -92,6 +92,14 @@ pub enum ViewerEvent {
     Capabilities(Capabilities),
     Chat(String),
     Notice(String),
+    /// A transfer under way: what it is, and how far along (bytes done of
+    /// all). The last has `done == total`; a [`ViewerEvent::Notice`] then
+    /// says how it went.
+    Progress {
+        text: String,
+        done: u64,
+        total: u64,
+    },
     Stats(ViewerStats),
     /// A picture of the host's pointer (straight-alpha RGBA), ahead of the
     /// first [`ViewerEvent::Pointer`] that names it. Hosts that send these
@@ -359,6 +367,19 @@ impl ViewerSession {
     /// Copies local files onto the remote computer's clipboard, ready for
     /// the paste that follows (Ctrl+V there pastes them into the folder or
     /// app in front). `progress` gets (bytes sent, bytes in all).
+    /// Were these files copied on this session's computer and are only
+    /// offered here (not yet fetched)? Pasting them back over there is then
+    /// just the keystroke: its own clipboard has them.
+    pub fn copied_from_here(&self, paths: &[std::path::PathBuf]) -> bool {
+        #[cfg(target_os = "linux")]
+        return crate::clipfs::from_link(paths, self.conn.stable_id());
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = paths;
+            false
+        }
+    }
+
     pub fn paste_files(
         &self,
         paths: Vec<std::path::PathBuf>,
@@ -982,6 +1003,17 @@ async fn session(
                     }
                     HostMsg::Clipboard(ClipboardData::Files { items, total_bytes, file_count }) => {
                         let Some(c) = &clipboard else { continue };
+                        // Offered as they are, fetched only when pasted.
+                        #[cfg(target_os = "linux")]
+                        if let Some(paths) = crate::clipfs::offer(RemoteFs::new(conn.clone()), &items, total_bytes, events.clone()) {
+                            c.set_files(paths);
+                            let what = if file_count == 1 { "1 file".to_string() } else { format!("{file_count} files") };
+                            let _ = events.send(ViewerEvent::Notice(format!(
+                                "{what} copied over there: paste anywhere on this computer to bring {} here",
+                                if file_count == 1 { "it" } else { "them" }
+                            )));
+                            continue;
+                        }
                         if total_bytes > AUTO_FETCH_BYTES || file_count > AUTO_FETCH_FILES {
                             let _ = events.send(ViewerEvent::Notice(format!(
                                 "Files copied over there ({file_count} files, {} MB) are too many to copy through the clipboard — use Files instead",

@@ -239,6 +239,8 @@ try {
                 'theme' => slip_theme(),
                 'public_relays' => (bool)($station['public_relays'] ?? true),
                 'approve_links' => (bool)($station['approve_links'] ?? false),
+                // Windows apps install the service when first opened.
+                'setup_service' => (bool)($station['setup_service'] ?? false),
                 'inventory' => slip_access_key() !== null,
                 'inventory_report' => slip_access_key() !== null,
             ]);

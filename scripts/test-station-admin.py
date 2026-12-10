@@ -264,7 +264,7 @@ def main():
                 def station_settings(**changes):
                     station = json.loads((data / 'station.json').read_text())
                     fields = {'org': station.get('org', ''), 'motd': station.get('motd', '')}
-                    fields.update({k: '1' for k in ('private', 'public_relays', 'approve_links', 'auto_update') if station.get(k)})
+                    fields.update({k: '1' for k in ('private', 'public_relays', 'approve_links', 'setup_service', 'auto_update') if station.get(k)})
                     admin.request('/admin/?tab=settings', action='settings', status=302, **{**fields, **changes})
                     return json.loads((data / 'station.json').read_text())
                 assert theme(admin) == ('lcars', False) and theme(Browser(address), '/') == ('lcars', False)
@@ -279,6 +279,22 @@ def main():
                     with urllib.request.urlopen(request, timeout=10) as response:
                         return json.load(response)['theme']
                 assert hello_theme() == 'wasteland'
+                # Windows apps finish setting up (the service) at first start when asked.
+                def hello_field(name):
+                    key = json.loads((data / 'station.json').read_text()).get('access_key')
+                    body = json.dumps({'op': 'hello', 'key': key}).encode()
+                    request = urllib.request.Request(address + '/api/', data=body, headers={'Content-Type': 'application/json'})
+                    with urllib.request.urlopen(request, timeout=10) as response:
+                        return json.load(response)[name]
+                assert hello_field('setup_service') is False
+                assert station_settings(setup_service='1')['setup_service'] is True and hello_field('setup_service') is True
+                assert 'name="setup_service" value="1" checked' in admin.request('/admin/?tab=settings')
+                assert station_settings(theme='wasteland')['setup_service'] is True, 'other saves keep it'
+                station = json.loads((data / 'station.json').read_text())
+                fields = {'org': station.get('org', ''), 'motd': station.get('motd', ''), 'theme': 'wasteland'}
+                fields.update({k: '1' for k in ('private', 'public_relays', 'approve_links', 'auto_update') if station.get(k)})
+                admin.request('/admin/?tab=settings', action='settings', status=302, **fields)
+                assert hello_field('setup_service') is False, 'unticked turns it off'
                 # A technician's own choice wins over the station's, for them only.
                 admin.request('/admin/?tab=techs', action='my_theme', theme='lcars', status=302)
                 assert json.loads((data / 'accounts/admin.json').read_text())['theme'] == 'lcars'

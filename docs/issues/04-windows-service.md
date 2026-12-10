@@ -35,6 +35,18 @@ These matter for real IT support and for unattended servers.
   machine identity and unattended/station settings; **Apply settings** copies
   deliberate configuration changes. Failed replacement/restart rolls back both
   executables and preserves backups if recovery cannot finish.
+- Since 0.43.0 no unattended password is needed to install (the one-time
+  code reaches the service through the signed-in user's app), and a
+  station can have its Windows apps install it at first start
+  (`setup_service` in `hello`; `App::setup_at_start`). Files' places and
+  defaults are the signed-in user's, and viewer pastes wait in
+  `ProgramData\Slipstream Remote\paste`, opened to that user alone
+  (`desktop_shell::create_user_readable_dir`).
+- [ ] On real Windows (0.43.0): first-start setup from a station download
+  (prompt once, *Setup finished*, the restart, no second prompt after
+  *No*); a one-time-code link through a service with no unattended
+  password; setting one later with Apply settings; Files opening in the
+  user's profile; Ctrl+V of files from another computer into Explorer.
 
 ## Status
 

@@ -410,7 +410,11 @@ fn main() -> anyhow::Result<()> {
             ServiceCmd::Desktop { from } => rt.block_on(slipstream::service_desktop::run_desktop(&from)),
         },
         Some(Command::Connect { id, password, station, seconds, ls, put, to, get, forward }) => {
-            rt.block_on(cli::connect(&id, password, station, seconds, cli::FileOps { ls, put, to, get }, forward))
+            let result =
+                rt.block_on(cli::connect(&id, password, station, seconds, cli::FileOps { ls, put, to, get }, forward));
+            #[cfg(target_os = "linux")]
+            slipstream_session::clipfs::unmount();
+            result
         }
         Some(Command::SignIn { station, username, password }) => {
             rt.block_on(cli::sign_in(&station, &username, password))
@@ -451,6 +455,9 @@ fn main() -> anyhow::Result<()> {
             if let Err(e) = &result {
                 fatal(&format!("Slipstream Remote couldn't start:\n\n{e:#}"));
             }
+            // Files copied on remote computers can't be pasted any more.
+            #[cfg(target_os = "linux")]
+            slipstream_session::clipfs::unmount();
             // The window is gone and the client has shut down (signed off
             // with the station; settings and logs are written as they
             // change). End right here: tearing down the async runtime waits

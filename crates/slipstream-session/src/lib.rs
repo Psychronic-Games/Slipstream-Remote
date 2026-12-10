@@ -9,6 +9,8 @@ mod stations;
 pub use stations::StationRef;
 mod accounts;
 pub mod approval;
+#[cfg(target_os = "linux")]
+pub mod clipfs;
 pub mod files;
 pub mod fsops;
 mod host;
@@ -765,12 +767,14 @@ async fn run_directory(
             || s.server.org_name != hello.org
             || s.server.station_allows_public_relays != hello.public_relays
             || s.server.station_approves_links != hello.approve_links
+            || s.server.station_offers_setup != hello.setup_service
             || s.server.station_theme != hello.theme;
         let drop_public = s.server.public_relays_enabled() && !hello.public_relays;
         s.server.relays = relays.clone();
         s.server.org_name = hello.org.clone();
         s.server.station_allows_public_relays = hello.public_relays;
         s.server.station_approves_links = hello.approve_links;
+        s.server.station_offers_setup = hello.setup_service;
         // Short and plain: it's a name the app looks up, never shown or run.
         s.server.station_theme =
             hello.theme.clone().filter(|t| t.len() <= 32 && t.bytes().all(|b| b.is_ascii_lowercase()));
@@ -1260,9 +1264,17 @@ mod tests {
         let fetched = tokio::task::block_in_place(|| poll_files(&viewer_clip));
         assert_eq!(fetched.len(), 1, "{fetched:?}");
         assert_eq!(std::fs::read(read(&fetched, "copied.txt")).unwrap(), b"from the host");
-        assert!(wait_for(&mut events, |e| matches!(e, ViewerEvent::Notice(n) if n.contains("Copied 1 file"))).await);
+        // Offered through the clipboard folder and read from the host just
+        // now (Linux with FUSE), or fetched up front (anywhere else).
+        assert!(
+            wait_for(&mut events, |e| matches!(e, ViewerEvent::Notice(n)
+                if n.contains("Copied 1 file") || n.contains("1 file copied over there")))
+            .await
+        );
 
         drop(session);
+        #[cfg(target_os = "linux")]
+        clipfs::unmount();
         viewer.shutdown().await;
         host.shutdown().await;
         let _ = std::fs::remove_dir_all(hdir);

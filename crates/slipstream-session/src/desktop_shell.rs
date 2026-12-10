@@ -13,7 +13,7 @@ pub fn folder_under_cursor() -> Option<std::path::PathBuf> {
 }
 
 #[cfg(windows)]
-pub use native::{drop_folder, open_web};
+pub use native::{create_user_readable_dir, drop_folder, open_web, service_user_folders};
 
 #[cfg(windows)]
 pub fn folder_under_cursor() -> Option<std::path::PathBuf> {
@@ -76,6 +76,7 @@ pub fn open_web(address: std::net::Ipv4Addr, port: u16) -> anyhow::Result<()> {
 
 #[cfg(windows)]
 mod native {
+    use crate::fsops::Folders;
     use anyhow::{Context, Result, bail};
     use std::{
         io::Read,
@@ -99,10 +100,14 @@ mod native {
             },
         },
         UI::{
-            Shell::{FOLDERID_Desktop, SHGetKnownFolderPath},
+            Shell::{
+                FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Pictures, FOLDERID_Profile,
+                FOLDERID_UserProfiles, SHGetKnownFolderPath,
+            },
             WindowsAndMessaging::{GA_ROOT, GetAncestor, GetClassNameW, WindowFromPoint},
         },
     };
+    use windows_sys::core::GUID;
 
     fn wide(value: &str) -> Vec<u16> {
         value.encode_utf16().chain([0]).collect()
@@ -234,35 +239,126 @@ mod native {
             }
             PathBuf::from(path)
         } else {
-            // Known folders include redirection (e.g. OneDrive) and use the
-            // signed-in user's token rather than SYSTEM's profile.
-            unsafe {
-                let mut path = std::ptr::null_mut();
-                let status = SHGetKnownFolderPath(
-                    &FOLDERID_Desktop,
-                    0,
-                    user.as_ref().map(raw).unwrap_or(std::ptr::null_mut()),
-                    &mut path,
-                );
-                if status < 0 || path.is_null() {
-                    if !path.is_null() {
-                        CoTaskMemFree(path.cast());
-                    }
-                    bail!("cannot locate the signed-in user's Desktop (0x{:08x})", status as u32);
-                }
-                let mut len = 0;
-                while *path.add(len) != 0 {
-                    len += 1;
-                }
-                let result = PathBuf::from(String::from_utf16_lossy(std::slice::from_raw_parts(path, len)));
-                CoTaskMemFree(path.cast());
-                result
-            }
+            known_folder(&FOLDERID_Desktop, user.as_ref()).context("cannot locate the signed-in user's Desktop")?
         };
         if !path.is_dir() {
             bail!("{} is not an accessible folder", path.display());
         }
         Ok(path)
+    }
+
+    /// A known folder, with redirection (e.g. OneDrive), for `user`'s token
+    /// (else this process's own user).
+    fn known_folder(id: &GUID, user: Option<&OwnedHandle>) -> Result<PathBuf> {
+        // SAFETY: SHGetKnownFolderPath hands back a string we free, even on
+        // failure.
+        unsafe {
+            let mut path = std::ptr::null_mut();
+            let status = SHGetKnownFolderPath(id, 0, user.map(raw).unwrap_or(std::ptr::null_mut()), &mut path);
+            if status < 0 || path.is_null() {
+                if !path.is_null() {
+                    CoTaskMemFree(path.cast());
+                }
+                bail!("known folder lookup failed (0x{:08x})", status as u32);
+            }
+            let mut len = 0;
+            while *path.add(len) != 0 {
+                len += 1;
+            }
+            let result = PathBuf::from(String::from_utf16_lossy(std::slice::from_raw_parts(path, len)));
+            CoTaskMemFree(path.cast());
+            Ok(result)
+        }
+    }
+
+    /// The signed-in user's folders, when the service hosts: it runs as
+    /// SYSTEM, whose own profile (`C:\Windows\System32\config\systemprofile`)
+    /// nobody at the computer can see. `None` when this process runs as the
+    /// user, where the usual lookup is right. At the login screen, with
+    /// nobody signed in, home is the folder of all users' profiles.
+    pub fn service_user_folders() -> Option<Folders> {
+        if !slipstream_platform::windesk::following() {
+            return None;
+        }
+        let Some(user) = interactive_user().ok().flatten() else {
+            let home = known_folder(&FOLDERID_UserProfiles, None).unwrap_or_else(|_| PathBuf::from("C:\\"));
+            return Some(Folders { home, desktop: None, documents: None, downloads: None, pictures: None });
+        };
+        let get = |id| known_folder(id, Some(&user)).ok();
+        Some(Folders {
+            home: get(&FOLDERID_Profile)?,
+            desktop: get(&FOLDERID_Desktop),
+            documents: get(&FOLDERID_Documents),
+            downloads: get(&FOLDERID_Downloads),
+            pictures: get(&FOLDERID_Pictures),
+        })
+    }
+
+    /// Creates `dir` (its parent must exist) readable by the signed-in user
+    /// alone, beside SYSTEM and administrators, with nothing inherited: the
+    /// service puts files pasted in from a viewer there, for the user's
+    /// Explorer to copy from. Without a signed-in user it's an ordinary
+    /// folder, which inherits the parent's administrators-only access.
+    pub fn create_user_readable_dir(dir: &std::path::Path) -> Result<()> {
+        use windows_sys::Win32::{
+            Foundation::LocalFree,
+            Security::{
+                Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW},
+                GetTokenInformation, PSECURITY_DESCRIPTOR, TOKEN_USER, TokenUser,
+            },
+            Storage::FileSystem::CreateDirectoryW,
+        };
+        let Some(user) = interactive_user().ok().flatten() else {
+            return Ok(std::fs::create_dir(dir)?);
+        };
+        // SAFETY: the token's user is read into a buffer of the size asked
+        // for; strings and the descriptor Windows allocates are freed here.
+        unsafe {
+            let mut size = 0;
+            GetTokenInformation(raw(&user), TokenUser, std::ptr::null_mut(), 0, &mut size);
+            let mut buffer = vec![0u64; (size as usize).div_ceil(8)];
+            if size == 0 || GetTokenInformation(raw(&user), TokenUser, buffer.as_mut_ptr().cast(), size, &mut size) == 0
+            {
+                return Err(std::io::Error::last_os_error()).context("reading the signed-in user's account");
+            }
+            let token_user = &*buffer.as_ptr().cast::<TOKEN_USER>();
+            let mut sid_text = std::ptr::null_mut();
+            if ConvertSidToStringSidW(token_user.User.Sid, &mut sid_text) == 0 {
+                return Err(std::io::Error::last_os_error()).context("reading the signed-in user's account");
+            }
+            let mut len = 0;
+            while *sid_text.add(len) != 0 {
+                len += 1;
+            }
+            let sid = String::from_utf16_lossy(std::slice::from_raw_parts(sid_text, len));
+            LocalFree(sid_text.cast());
+            // Protected: SYSTEM and administrators in full, the user read
+            // and list (0x1200a9 is icacls' RX), for this folder and all
+            // inside it.
+            let sddl = wide(&format!("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;{sid})"));
+            let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+            if ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl.as_ptr(),
+                1,
+                &mut descriptor,
+                std::ptr::null_mut(),
+            ) == 0
+            {
+                return Err(std::io::Error::last_os_error()).context("describing the paste folder's access");
+            }
+            let attributes = SECURITY_ATTRIBUTES {
+                nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+                lpSecurityDescriptor: descriptor,
+                bInheritHandle: 0,
+            };
+            let ok = CreateDirectoryW(wide(&dir.to_string_lossy()).as_ptr(), &attributes);
+            let error = std::io::Error::last_os_error();
+            LocalFree(descriptor.cast());
+            if ok == 0 {
+                return Err(error).with_context(|| format!("creating {}", dir.display()));
+            }
+        }
+        Ok(())
     }
 
     fn powershell() -> PathBuf {

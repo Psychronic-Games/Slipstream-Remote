@@ -291,6 +291,10 @@ pub fn run(opts: GuiOptions) -> Result<()> {
             app.screenshot = opts.screenshot;
             app.via_service = via_service;
             #[cfg(windows)]
+            if opts.test_pattern {
+                app.setup_at_start = None;
+            }
+            #[cfg(windows)]
             if sync_service {
                 app.check_service_update(&cc.egui_ctx);
             }
@@ -519,6 +523,12 @@ pub struct App {
     pub service_chat: Option<crate::service_chat::Gui>,
     /// Installing or removing the service: (restart afterwards, result).
     service_job: Option<ServiceJob>,
+    /// Windows: the station asks its apps to finish setting up (install the
+    /// service) when first opened. `Some(false)` until that has been tried
+    /// this run, `Some(true)` while it runs; to the person at the computer
+    /// it's the app's own setup, so its messages don't say "service".
+    #[cfg(windows)]
+    setup_at_start: Option<bool>,
     /// The Bridge/Config "connect to your station" form.
     pub link_station: String,
     /// Bridge: linking a Public-only app to an organisation's station.
@@ -634,6 +644,8 @@ impl App {
             #[cfg(windows)]
             service_chat: None,
             service_job: None,
+            #[cfg(windows)]
+            setup_at_start: Some(false),
             link_station: String::new(),
             link_open: false,
             saved: saved::Saved::default(),
@@ -1130,10 +1142,6 @@ impl App {
             self.toast("Wait for the app update to finish before changing the service", pal::GOLD());
             return;
         }
-        if install && self.client.settings().host.permanent_password_secret.is_none() {
-            self.toast("Set and save an unattended password first: the service has no one-time passwords", pal::RED());
-            return;
-        }
         // The elevated process writes what went wrong here.
         let report = std::env::temp_dir().join(format!("slipstream-service-{}.txt", std::process::id()));
         let _ = std::fs::remove_file(&report);
@@ -1190,6 +1198,30 @@ impl App {
             let _ = tx.send(result);
             wake.request_repaint();
         });
+    }
+
+    /// The first time the app opens, if its station asks for it: installs
+    /// the service through Windows' administrator prompt, once. The person
+    /// at the computer sees only that prompt and "Setup finished"; Config
+    /// keeps the service's own controls for technicians.
+    #[cfg(windows)]
+    fn setup_at_start(&mut self, ctx: &egui::Context) {
+        if self.setup_at_start != Some(false) || self.service_job.is_some() || self.via_service {
+            return;
+        }
+        let wanted = self
+            .client
+            .with_settings(|s| s.server.station_offers_setup && !s.app.setup_offered && s.server.url.is_some());
+        if !wanted || crate::service::installed() {
+            return;
+        }
+        // Once, whatever the answer: a "No" isn't asked again at every start.
+        self.client.update_settings(|s| s.app.setup_offered = true);
+        self.service_action(ctx, true, false);
+        if self.service_job.is_some() {
+            self.setup_at_start = Some(true);
+            self.toast("Finishing setup: Windows will ask for permission", pal::BLUE());
+        }
     }
 
     /// Installs (or removes) the Linux service, through the desktop's
@@ -1265,10 +1297,24 @@ impl App {
         let Ok(result) = rx.try_recv() else { return };
         let (restart, done) = (*restart, *done);
         self.service_job = None;
+        #[cfg(windows)]
+        let setup = self.setup_at_start == Some(true);
+        #[cfg(windows)]
+        if setup {
+            self.setup_at_start = None;
+        }
+        #[cfg(not(windows))]
+        let setup = false;
         match result {
-            Ok(()) if !restart => self.toast(done, pal::GREEN()),
+            Err(_) if setup => {
+                self.toast("Setup wasn't finished. You can finish it any time under Config.", pal::GOLD())
+            }
+            Ok(()) if !restart => self.toast(if setup { "Setup finished" } else { done }, pal::GREEN()),
             Ok(()) => {
-                self.toast("Done: restarting Slipstream", pal::GREEN());
+                self.toast(
+                    if setup { "Setup finished: restarting Slipstream" } else { "Done: restarting Slipstream" },
+                    pal::GREEN(),
+                );
                 if let Ok(exe) = std::env::current_exe()
                     && std::process::Command::new(exe).env("SLIPSTREAM_RESTARTED", "1").spawn().is_ok()
                 {
@@ -2307,6 +2353,8 @@ impl eframe::App for App {
         self.poll_update(ctx);
         self.poll_link();
         self.poll_service(ctx);
+        #[cfg(windows)]
+        self.setup_at_start(ctx);
         saved::poll(self, ctx);
         while let Ok((id, action)) = self.session_actions.1.try_recv() {
             self.session_action(ctx, id, action);

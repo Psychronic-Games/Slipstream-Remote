@@ -229,8 +229,11 @@ service hosts show their code in the signed-in user's app, with Copy and New
 controls. The desktop app updates an older installed service automatically;
 Windows may ask for administrator approval. **Config → Windows service →
 Apply settings** sends saved station and unattended-access settings to it.
-An unattended password is still
-required when installing the service for access before sign-in.
+The service doesn't need an unattended password: while someone is signed
+in, the one-time code shown in their app works. For access at the login
+screen after a restart, set an unattended password and press **Apply
+settings** (connected through the service, you can answer that Windows
+prompt yourself).
 
 Desktop links start as tabs by default. Switch workstations from the strip
 below the title bar, or select **Bridge** to return to the console. Drag a tab
@@ -354,9 +357,17 @@ You can also:
 - **Copy and paste files.** Copy files or folders on your computer, click
   into the remote screen and press Ctrl+V (Cmd+V on a Mac): they're
   uploaded and pasted into whatever is in front over there, such as an
-  Explorer window or the desktop. Files copied on the remote computer
-  arrive on your clipboard, ready to paste (up to 64 MB or 500 files at a
-  time; use *Files* for more).
+  Explorer window or the desktop. The session shows a progress bar while
+  they go.
+- **Copy files over there, paste them here.** Copy files or folders on the
+  remote computer (Ctrl+C in its file manager), then paste them anywhere on
+  your computer: the desktop, a file manager, another app. On Linux
+  nothing moves until you paste, whatever the size; the files then come
+  over straight to where you pasted them, with a progress bar in the
+  session window, so keep the link open until the paste is done. On
+  Windows and Mac viewers, and Linux without FUSE, copies of up to 64 MB or
+  500 files come over as soon as they're copied, ready to paste; use
+  *Files* for more.
 - **Run several sessions** at once. Each one is listed on the *Links* page.
 
 Files sent without choosing a folder (for example dropped on the remote
@@ -599,7 +610,16 @@ keeps it away from UAC prompts, windows running as administrator, and the
 login screen. For servers and machines you look after unattended, install
 the service: **Config → Incoming access → Windows service → Install**
 (Windows asks for administrator rights). It uses this computer's station
-and unattended password, and keeps the same ID.
+and unattended password, if it has one, and keeps the same ID. Without an
+unattended password, the one-time code in the signed-in user's app works
+through it; set one (then **Apply settings**) to reach the login screen
+after a restart.
+
+A station can have its Windows apps do this by themselves the first time
+they're opened (**Settings → Finish setting up Windows apps** in the
+station's admin console): the person at the computer answers Windows'
+permission prompt once and the app says *Setup finished*. If they say no,
+it isn't asked again; **Install** in Config still works.
 
 With the service:
 

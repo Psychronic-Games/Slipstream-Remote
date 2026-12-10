@@ -444,11 +444,10 @@ pub fn install(password: Option<&str>, from: Option<&Path>) -> Result<()> {
     if let Some(pw) = password {
         settings.host.set_permanent_password(Some(pw));
     }
-    if settings.host.permanent_secret().is_none() {
-        bail!(
-            "set an unattended password first (Config → Unattended password, or --password) for access before sign-in; signed-in users can also share the service's one-time code"
-        );
-    }
+    // No unattended password is needed: while someone is signed in, their
+    // app shows the service's one-time code (service_chat). Reaching the
+    // login screen after a restart needs one, set later through Config and
+    // Apply settings (this install again).
     settings.host.enabled = true;
     let home = machine_home();
     std::fs::create_dir_all(&home)?;

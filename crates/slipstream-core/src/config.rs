@@ -110,6 +110,9 @@ pub struct ServerSettings {
     pub station_theme: Option<String>,
     /// The station asks hosts to confirm one-time-password links (from its `hello`).
     pub station_approves_links: bool,
+    /// The station asks its Windows apps to finish setting up (install the
+    /// service) when first opened (from its `hello`).
+    pub station_offers_setup: bool,
     /// Relays learned from the directory server (cached for faster startup).
     pub relays: Vec<RelayUrl>,
     /// Also use the Slipstream public relay as a fallback.
@@ -217,6 +220,9 @@ pub struct AppSettings {
     pub run_in_tray: bool,
     /// The "still running in the tray" explanation was shown.
     pub tray_hint_shown: bool,
+    /// Windows: setup at first start (`ServerSettings::station_offers_setup`)
+    /// was offered, whatever the answer.
+    pub setup_offered: bool,
     /// Windows: no tray icon while the Slipstream service hosts this
     /// computer (by default the app sits in the tray then, from sign-in).
     pub hide_tray_with_service: bool,
@@ -274,6 +280,7 @@ impl Default for ServerSettings {
             provisioned: false,
             station_allows_public_relays: true,
             station_approves_links: false,
+            station_offers_setup: false,
             station_theme: None,
             relays: Vec::new(),
             use_public_relays: true,

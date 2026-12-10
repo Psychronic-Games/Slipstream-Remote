@@ -17,6 +17,14 @@ relays traffic when a direct connection isn't possible.
 |---|---|
 | ![A session: the viewer controls a browser on the other computer](docs/screenshots/session.png) | ![A meeting room with the speaker large, chat on the right and the reaction picker open](docs/screenshots/meeting.png) |
 
+Not a starship person? The app and a station's pages also come in
+**Wasteland**, a green phosphor terminal. Pick it under **Config → Theme**,
+or let the app follow its station's.
+
+| The app in Wasteland | A station's admin console in Wasteland |
+|---|---|
+| ![The Bridge page in the Wasteland theme: green phosphor lettering, square panels and scanlines](docs/screenshots/bridge-wasteland.png) | ![A station's Settings page in the Wasteland theme, with the theme pickers](docs/screenshots/station-wasteland.png) |
+
 ## Download
 
 **[Latest release →](https://github.com/Psychronic-Games/Slipstream-Remote/releases/latest)**
@@ -85,6 +93,8 @@ the same signature before installing anything.
 - **Clipboard sync, chat, and a two-pane file manager** — copy and paste
   text and files between the computers, browse both, send and receive
   folders, or drag files from your desktop straight onto the remote screen.
+  On Linux, files copied over there can be pasted anywhere here at any
+  size: they come over as you paste them, with a progress bar.
 - **Technician sign-in** — keep your list of devices (with their passwords
   encrypted in the app before station storage) on your station, and sign in
   to several stations at once, other organisations' too. Private stations
@@ -104,6 +114,8 @@ the same signature before installing anything.
 - **Sound** from the remote computer, when you want it.
 - **Unattended Windows servers** — the Slipstream service hosts from boot,
   with support for UAC prompts, administrator windows and the login screen.
+  A station can have its Windows apps set it up the first time they're
+  opened, with one Windows permission prompt.
 - **Privacy mode** blacks out the remote screen while you work, and
   **port forwarding** reaches services on the remote network (its Remote
   Desktop, a router's admin page).
@@ -127,7 +139,10 @@ the same signature before installing anything.
   one self-contained web folder: a download page with apps preconfigured for
   it, a private directory of its clients' devices, its own relay and an admin
   page. Works on ordinary PHP web hosting (Virtualmin, cPanel, …).
-- A starship-console interface. 🖖
+- **Themes** — a starship-console interface (LCARS) by default 🖖, or
+  **Wasteland**, a green phosphor terminal with scanlines and amber
+  warnings. A station sets the look of its pages and of the apps it hands
+  out; technicians and app users can each pick their own.
 
 ## Platforms
 
@@ -226,6 +241,8 @@ protocol, the latency control loop and the platform backends.
 - Hardware encoding: Media Foundation proven on real AMD and Intel Windows
   machines (it's opt-in until then), VideoToolbox on Macs, Android
 - Android host audio/clipboard/files; sound from Mac hosts
+- Pasting files copied on the remote computer as they're read on Windows
+  viewers too (Linux does it since 0.43)
 - Resuming an interrupted large file from where it stopped
 - Windows and macOS code signing
 

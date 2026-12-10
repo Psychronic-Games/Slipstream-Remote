@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-04, at **0.42.2** (build 244, published 2026-12-04).
+*Updated 2026-12-09, at **0.43.0** (build 246, published 2026-12-09).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -14,7 +14,7 @@ downloads) and a private station. The main features (sessions, files,
 clipboard, sound, chat, support tools, meetings, technician accounts, remote
 management, Subspace Relay, the Windows and Linux services, the Android
 viewer/host, signed self-updates) are implemented and covered by automated
-end-to-end tests: 263 workspace tests, station PHP/Node regressions, Wine
+end-to-end tests: 289 workspace tests, station PHP/Node regressions, Wine
 checks for the Windows build, native UI audits and slow-link sweeps
 (`scripts/test-slow-link.py`). CI builds and tests every push on Linux,
 Windows and macOS, with rustfmt and strict Clippy on Linux.
@@ -81,12 +81,46 @@ and Windows hosts report it separately and the viewer draws it at once
 pointer code under Wine; real Windows hosts and phones are next). Hosts
 sharing through Wayland's portal, Macs, Android and the Linux service still
 show it in the video. The same release brings station themes and a phone
-zoom limit that follows the remote screen's size.
+zoom limit that follows the remote screen's size. **0.42.x** themes the app
+too (0.42.0 froze sessions at their first picture; 0.42.1 fixed it the same
+day), and the user found sessions "smoother than ever" after it.
+
+**0.43.0** (December 9) comes from the user's daily use:
+
+- **Copy over there, paste here, at any size (Linux viewers).** Files
+  copied on the remote computer are offered on this computer's clipboard
+  through a small FUSE folder (`clipfs.rs`) and fetched only as a paste
+  reads them, straight to where they're pasted, with a progress bar in
+  the session window. The user's report was that Ctrl+C there and Ctrl+V
+  on the Linux desktop did nothing; that couldn't be reproduced (the old
+  up-front fetch worked on the user's KDE Wayland session end to end), and
+  this replaces it on Linux. Tested on KDE Wayland with KIO's copy (what
+  Dolphin uses) and `cp`: small files, 300–400 MB and nested folders
+  byte-identical, a second paste, a paste after the link ended (fails at
+  once), nothing left mounted. Windows and Mac viewers still fetch up to
+  64 MB up front; Windows virtual files would be the next step.
+- **Windows setup at first start.** A station setting has its Windows apps
+  install the service when first opened (one Windows prompt, "Setup
+  finished"); the service no longer needs an unattended password, since
+  the one-time code reaches it through the signed-in user's app.
+- **Under the Windows service, Files opens in the signed-in user's
+  folders** (it opened SYSTEM's profile in System32), and files pasted
+  onto the remote screen wait in a ProgramData folder opened to that user
+  alone (they went to SYSTEM's temporary folder, which Explorer couldn't
+  read). Recent links shows 20.
+
+None of the Windows parts of 0.43.0 has run on real Windows yet (built and
+linted for Windows only); the user is testing it with their own station.
 
 ## Recent releases
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.43.0**: copy on the remote computer and paste anywhere on a Linux
+  viewer at any size, fetched as pasted, with a progress bar; Windows apps
+  finish setting up (the service) at first start when their station asks;
+  the service without an unattended password; Files and pastes in the
+  signed-in user's folders under the service; 20 recent links.
 - **0.42.0**: themes in the app (Wasteland beside LCARS, chosen under
   Config → Theme or taken from the station, whose `hello` names its
   theme); station dropdown lists drawn in the page's look.
@@ -168,6 +202,8 @@ Each in full in the [changelog](../CHANGELOG.md).
 | Linux → Windows Server 2016 VM over the internet | ✅ direct path, 20–50 ms round trip. Earlier measurements: DXGI capture 1.8 ms/frame, encoding 23 ms/frame, about 34 fps. Current camera-mode encoding needs remeasurement there; Speed/Low bandwidth can reduce moving-picture resolution, while Balanced/Quality preserve resolution. |
 | File manager, chat, clipboard | ✅ end-to-end tests; real KDE clipboard; Windows host under Wine |
 | Copy and paste files (both ways) | ✅ end-to-end test; pasted in Explorer and Dolphin between real machines (user, 2026-11-08) |
+| Remote copy, pasted here as read (0.43, Linux viewers) | ✅ end-to-end test through the FUSE folder; on the user's KDE Wayland session with KIO and `cp` against an X11 test host: files, a 300–400 MB file and nested folders byte-identical, progress bar in the app window, second paste, paste after the link ended, unmounting. ⚠️ Not yet with a real Windows host and a typed Ctrl+C |
+| Windows first-start setup, service without an unattended password, user folders under the service (0.43) | ⚠️ built and linted for Windows only; station setting covered by the admin suite. To try on real Windows |
 | Technician accounts, saved devices, several stations | ✅ against a local PHP station: sign-in (wrong password, unknown user), sealed passwords stored unreadable, live presence, connecting through another station with the saved password, admin-only shared list, password reset signing out and clearing secrets; GUI checked by screenshots. In production use on the private station since its October 29 deploy; issue 08's two-computer and revocation checklist isn't recorded item by item |
 | Subspace Relay (0.34) | ✅ loopback QUIC unit tests and the real Linux tunnel between network namespaces (`scripts/test-relay-tunnel.sh`). Used on several real phones with computers online through them (user, 2026-11-15). Which computer systems were used isn't recorded ([issue 19](issues/19-subspace-relay.md)) |
 | Remote management (restarts, wake, controllers) | ✅ end-to-end tests: Redfish power state, graceful restart with authentication and refusals against a local test controller through a real gateway link and port forward; the console forward; restarts refused without Control. Station storage, validation and older-app preservation in the account suite. Restarts (normal, Safe Mode with Networking, BIOS setup) confirmed on real machines (user, 2026-11-08). ⚠️ Wake-on-LAN through a gateway and real Supermicro, iDRAC, iLO or vPro controllers not yet tried ([issue 18](issues/18-remote-management.md)) |
@@ -266,6 +302,11 @@ Each in full in the [changelog](../CHANGELOG.md).
 - **File transfer**: a folder sent again skips files already there at the
   same size (0.39), but an interrupted large file starts again from the
   beginning ([issue 12](issues/12-resumable-transfers.md)).
+- **Copying files from the remote computer**: fetched as pasted, at any
+  size, only on Linux viewers with FUSE; the link must stay open until the
+  paste finishes. Windows and Mac viewers fetch copies of up to 64 MB or
+  500 files up front (Windows could offer virtual files, as Remote Desktop
+  does).
 - **CI** (`.github/workflows/ci.yml`) builds and tests on Linux, Windows and
   macOS for every push; green on all three since October 23, 2026. rustfmt
   and strict Clippy run on Linux (since 0.39); Clippy on the Windows and
@@ -280,10 +321,11 @@ Each in full in the [changelog](../CHANGELOG.md).
 Each step has an issue with tasks and pointers into the code in
 [issues/](issues/README.md).
 
-0. **Findings from testing 0.39.0** on real machines, then **usability
-   polish from production use** (ongoing). Among the open audit items that
-   show in daily use: under the Windows service the Files window's default
-   places and pasted files should resolve to the signed-in user's folders.
+0. **Findings from testing 0.43.0** on real machines (the user's own
+   station first; its Windows parts have only been built), then
+   **usability polish from production use** (ongoing). Then perhaps
+   pasting remote copies on Windows viewers as they're read (virtual
+   files), and the pointer apart from the video for Wayland hosts.
 1. **Saved-password vault** (audit, high; on hold while the design is
    considered): derive separate sign-in and vault keys on the client so the
    station never sees what opens saved passwords; needs a station/app

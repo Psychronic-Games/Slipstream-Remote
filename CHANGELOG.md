@@ -13,6 +13,45 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Copy files over there, paste them anywhere here, at any size (Linux).**
+  Ctrl+C on the remote computer, then Ctrl+V on your desktop, in Dolphin
+  or any file manager: the files come over as they're pasted, straight to
+  where you pasted them. Nothing moves on the copy alone, so copying a big
+  folder within the remote computer costs nothing, and the 64 MB limit on
+  copying through the clipboard is gone.
+  - The session window shows the paste with a progress bar and its
+    percentage. Pasting your files onto the remote screen (Ctrl+V there)
+    shows the same bar.
+  - Pasting them back into the same remote computer is just its own paste.
+  - The link has to stay open until the paste is done.
+  - Needs FUSE (standard on desktop Linux). Without it, and on Windows and
+    Mac viewers, small copies are fetched up front as before.
+- **Windows apps can finish setting up on their own.** A new station
+  setting (**Settings → Finish setting up Windows apps when they're first
+  opened**) has its Windows apps install the Slipstream service the first
+  time they're opened: the person answers Windows' permission prompt once,
+  and the app says *Setup finished*. Technicians can then reach
+  administrator prompts and the sign-in screen. Needs this version of the
+  station too.
+- **The Windows service no longer needs an unattended password.** While
+  someone is signed in, links with the one-time code go through it. To
+  reach the sign-in screen after a restart, set an unattended password
+  later and press **Apply settings** (whose Windows prompt you can now
+  answer yourself through the service).
+- **Files opens in the user's own folders on a Windows computer with the
+  service.** It opened in `C:\Windows\System32\config\systemprofile`
+  (the service's own profile), and Home, Desktop, Documents, Downloads and
+  Pictures in the side panel were the service's too. They're now the
+  signed-in user's, OneDrive-redirected folders included; at the login
+  screen, with nobody signed in, Files opens in `C:\Users`. Files sent
+  without a destination land on that user's Desktop.
+- **Files pasted into a Windows computer with the service can be pasted
+  there.** Copied on your computer and pasted with Ctrl+V in the session,
+  they went to the service's own temporary folder, which Explorer can't
+  read. They now wait in the service's folder under `ProgramData`, opened
+  to the signed-in user alone.
+- **Recent links shows the last 20**, not 12.
+
 ## 0.42.2 — 2026-12-04
 
 - **The frame rate shown is the one you see.** The counter gave the

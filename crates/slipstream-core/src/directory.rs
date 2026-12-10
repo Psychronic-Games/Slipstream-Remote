@@ -127,6 +127,10 @@ pub struct Hello {
     /// Hosts ask their user before one-time-password links start.
     #[serde(default)]
     pub approve_links: bool,
+    /// Windows apps finish setting up, the service included, when first
+    /// opened (Windows asks for permission once).
+    #[serde(default)]
+    pub setup_service: bool,
     /// Private stations may accept signed device inventory. Absent on older
     /// stations and public directories; clients must also have an access key.
     #[serde(default)]

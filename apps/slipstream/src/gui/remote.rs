@@ -192,6 +192,9 @@ pub struct Link {
     held_keys: HashSet<&'static str>,
     forward_repeats: bool,
     notice: Option<(String, Instant)>,
+    /// A transfer under way (either way): what, bytes done of all, and
+    /// when last heard of. Drawn as a bar with its percentage.
+    progress: Option<(String, u64, u64, Instant)>,
     pub files: Arc<Mutex<FileManager>>,
     network: Arc<Mutex<super::network::NetworkScanner>>,
     /// Playing the remote computer's sound.
@@ -430,6 +433,7 @@ impl Link {
             held_keys: HashSet::new(),
             forward_repeats,
             notice,
+            progress: None,
             power_confirm: None,
             power_reply: None,
             restart_expected: None,
@@ -576,6 +580,9 @@ impl Link {
                     self.show_chat = true;
                 }
                 ViewerEvent::Notice(n) => self.notice = Some((n, Instant::now())),
+                ViewerEvent::Progress { text, done, total } => {
+                    self.progress = Some((text, done, total, Instant::now()));
+                }
                 ViewerEvent::PointerShape { id, width, height, hot_x, hot_y, rgba } => {
                     self.pointer.add_shape(id, width, height, hot_x, hot_y, rgba)
                 }
@@ -732,6 +739,11 @@ impl Link {
     /// Ctrl+V with files copied here: upload them onto the remote
     /// clipboard, then paste there.
     fn paste_files(&mut self, paths: Vec<std::path::PathBuf>, rt: &tokio::runtime::Runtime, ctx: &egui::Context) {
+        // Copied over there and not fetched: its own clipboard has them.
+        if self.session.copied_from_here(&paths) {
+            self.send_paste_keys();
+            return;
+        }
         let caps = &self.info.capabilities;
         if !(caps.clipboard && caps.file_transfer) {
             self.notice = Some((
@@ -762,18 +774,33 @@ impl Link {
         self.pasting = Some(state);
     }
 
+    /// The paste keystroke over there (Cmd+V on a Mac). Ctrl (Cmd) may
+    /// still be held, or have been let go while files were copied.
+    fn send_paste_keys(&mut self) {
+        let held = ["ControlLeft", "ControlRight", "MetaLeft", "MetaRight"].iter().any(|k| self.held_keys.contains(k));
+        if held {
+            self.send_combo(&["KeyV"]);
+        } else if self.info.os == "macOS" {
+            self.send_combo(&["MetaLeft", "KeyV"]);
+        } else {
+            self.send_combo(&["ControlLeft", "KeyV"]);
+        }
+    }
+
     fn poll_paste(&mut self, ctx: &egui::Context) {
         let Some(state) = &self.pasting else { return };
         let mut p = state.lock().unwrap();
         let quick = p.started.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(5));
         let Some(done) = p.done.take() else {
-            let pct = (p.sent * 100).checked_div(p.total).unwrap_or(0);
-            self.notice = Some((format!("Copying files to the remote clipboard… {pct}%"), Instant::now()));
+            let (sent, total) = (p.sent, p.total.max(1));
+            self.progress =
+                Some(("Copying files to the remote clipboard".into(), sent.min(total), total, Instant::now()));
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
             return;
         };
         drop(p);
         self.pasting = None;
+        self.progress = None;
         match done {
             // A long copy: whatever has focus there now may not be where the
             // files were meant to go, so they're left on its clipboard.
@@ -788,16 +815,7 @@ impl Link {
                 ));
             }
             Ok(n) => {
-                // Ctrl (Cmd on a Mac) may have been let go meanwhile.
-                let held =
-                    ["ControlLeft", "ControlRight", "MetaLeft", "MetaRight"].iter().any(|k| self.held_keys.contains(k));
-                if held {
-                    self.send_combo(&["KeyV"]);
-                } else if self.info.os == "macOS" {
-                    self.send_combo(&["MetaLeft", "KeyV"]);
-                } else {
-                    self.send_combo(&["ControlLeft", "KeyV"]);
-                }
+                self.send_paste_keys();
                 self.notice = Some((format!("Pasted {n} file{}", if n == 1 { "" } else { "s" }), Instant::now()));
             }
             Err(e) => self.notice = Some((format!("Couldn't paste the files: {e}"), Instant::now())),
@@ -984,6 +1002,30 @@ impl Link {
 
         if let Some(reason) = self.closed.clone() {
             action = self.closed_overlay(ui, video_area, &reason).unwrap_or(action);
+        }
+        // A transfer's bar, above the notice line; gone once finished, or
+        // when nothing has been heard for a while (a paste cancelled).
+        if let Some((text, done, total, at)) = &self.progress {
+            let fresh = at.elapsed() < std::time::Duration::from_secs(4);
+            if fresh && done < total {
+                let fraction = *done as f32 / (*total).max(1) as f32;
+                let pct = (done * 100) / (*total).max(1);
+                let width = (video_area.width() - 56.0).clamp(160.0, 460.0);
+                let r =
+                    Rect::from_center_size(pos2(video_area.center().x, video_area.bottom() - 104.0), vec2(width, 62.0));
+                let p = ui.painter();
+                p.rect_filled(r, 14.0, pal::PANEL().gamma_multiply(0.95));
+                p.rect_stroke(r, 14.0, egui::Stroke::new(1.0, pal::BLUE()), egui::StrokeKind::Inside);
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r.shrink2(vec2(14.0, 8.0))));
+                child.add(
+                    egui::Label::new(egui::RichText::new(text.as_str()).font(theme::body(15.0)).color(pal::TEXT()))
+                        .truncate(),
+                );
+                theme::progress(&mut child, fraction, width - 28.0, pal::BLUE(), &format!("{pct}%"));
+                ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            } else {
+                self.progress = None;
+            }
         }
         if let Some((n, at)) = &self.notice {
             if at.elapsed().as_secs() < 6 {

@@ -312,7 +312,7 @@ pub fn ui(app: &mut App, ui: &mut Ui) {
             });
             #[cfg(windows)]
             row(ui, "Windows service", |ui| {
-                let tip = "Unattended access including UAC prompts, elevated windows and the login screen. Needs administrator rights and an unattended password.";
+                let tip = "Access to UAC prompts, elevated windows and the login screen. Needs administrator rights. Links with the one-time code go through it while someone is signed in; to reach the login screen after a restart, set an unattended password and press Apply settings.";
                 ui.add_enabled_ui(!service_busy, |ui| {
                     if service_busy {
                         theme::pill(ui, "Working…", pal::BLUE());

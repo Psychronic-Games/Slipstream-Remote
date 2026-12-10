@@ -6,18 +6,41 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use slipstream_core::proto::{DirEntry, DirListing, Place};
 
+/// The folders of the person at this computer.
+pub struct Folders {
+    pub home: PathBuf,
+    pub desktop: Option<PathBuf>,
+    pub documents: Option<PathBuf>,
+    pub downloads: Option<PathBuf>,
+    pub pictures: Option<PathBuf>,
+}
+
+/// This user's folders; under the Windows service, the signed-in user's
+/// (not SYSTEM's).
+pub fn folders() -> Folders {
+    #[cfg(windows)]
+    if let Some(f) = crate::desktop_shell::service_user_folders() {
+        return f;
+    }
+    let dirs = directories::UserDirs::new();
+    let get = |f: fn(&directories::UserDirs) -> Option<&Path>| dirs.as_ref().and_then(f).map(Path::to_path_buf);
+    Folders {
+        home: dirs.as_ref().map(|d| d.home_dir().to_path_buf()).unwrap_or_else(std::env::temp_dir),
+        desktop: get(directories::UserDirs::desktop_dir),
+        documents: get(directories::UserDirs::document_dir),
+        downloads: get(directories::UserDirs::download_dir),
+        pictures: get(directories::UserDirs::picture_dir),
+    }
+}
+
 pub fn home() -> PathBuf {
-    directories::UserDirs::new().map(|d| d.home_dir().to_path_buf()).unwrap_or_else(std::env::temp_dir)
+    folders().home
 }
 
 /// Where received files go by default: the Desktop, else Downloads, else home.
 pub fn default_upload_dir() -> PathBuf {
-    let dirs = directories::UserDirs::new();
-    dirs.as_ref()
-        .and_then(|d| d.desktop_dir().map(Path::to_path_buf))
-        .filter(|p| p.is_dir())
-        .or_else(|| dirs.as_ref().and_then(|d| d.download_dir().map(Path::to_path_buf)).filter(|p| p.is_dir()))
-        .unwrap_or_else(home)
+    let f = folders();
+    f.desktop.filter(|p| p.is_dir()).or_else(|| f.downloads.filter(|p| p.is_dir())).unwrap_or(f.home)
 }
 
 /// Shortcut folders and drives for the side panel / places menu.
@@ -31,14 +54,12 @@ pub fn places() -> Vec<Place> {
             }
         }
     };
-    let home = home();
-    add("Home", Some(&home));
-    if let Some(d) = directories::UserDirs::new() {
-        add("Desktop", d.desktop_dir());
-        add("Documents", d.document_dir());
-        add("Downloads", d.download_dir());
-        add("Pictures", d.picture_dir());
-    }
+    let f = folders();
+    add("Home", Some(&f.home));
+    add("Desktop", f.desktop.as_deref());
+    add("Documents", f.documents.as_deref());
+    add("Downloads", f.downloads.as_deref());
+    add("Pictures", f.pictures.as_deref());
     #[cfg(windows)]
     for letter in b'A'..=b'Z' {
         let root = format!("{}:\\", letter as char);
@@ -192,6 +213,18 @@ fn paste_root() -> PathBuf {
     if let Some(dirs) = directories::BaseDirs::new() {
         return dirs.cache_dir().join("Slipstream Remote").join("paste");
     }
+    // The Windows service's host runs as SYSTEM: its temporary folder is
+    // out of the signed-in user's reach (Explorer couldn't paste from it),
+    // and the user's own folders are theirs to redirect elsewhere with a
+    // junction, which SYSTEM must never write or clean up through. Its
+    // machine profile is administrators-only (`service::install`), and
+    // each paste in it is opened to the signed-in user alone
+    // (`make_paste_dir`).
+    #[cfg(windows)]
+    if slipstream_platform::windesk::following() {
+        let base = std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| r"C:\ProgramData".into());
+        return base.join("Slipstream Remote").join("paste");
+    }
     std::env::temp_dir().join("Slipstream Remote paste")
 }
 
@@ -240,6 +273,13 @@ pub fn make_paste_dir(batch: u64) -> PathBuf {
             if old {
                 let _ = std::fs::remove_dir_all(e.path());
             }
+        }
+        #[cfg(windows)]
+        if slipstream_platform::windesk::following() {
+            if let Err(e) = crate::desktop_shell::create_user_readable_dir(&dir) {
+                tracing::warn!("paste folder: {e:#}");
+            }
+            return dir;
         }
         let _ = std::fs::create_dir_all(&dir);
     }

@@ -192,7 +192,23 @@ gets the new password only.
   before the paste keystroke is sent. Paste folders older than a day are
   removed. On Linux and macOS they live in the user's own cache folder
   (`Slipstream Remote/paste`, mode 0700, refused if it is a link or owned by
-  someone else), not the shared temporary folder.
+  someone else), not the shared temporary folder. Under the Windows
+  service they live in its administrators-only `ProgramData` profile, each
+  paste opened to the signed-in user alone (`desktop_shell`), never in a
+  folder that user could redirect.
+* **Copied files, fetched as pasted (Linux viewers):** instead of fetching
+  a host's copy up front, the viewer lists it in a read-only FUSE folder
+  of its own (`clipfs.rs`, `$XDG_RUNTIME_DIR/slipstream-clipboard/app-PID`,
+  through `fusermount3`, no libfuse) and puts those paths on the
+  clipboard. A paste anywhere reads them; each read becomes an ordinary
+  `Download` stream, read sequentially with an 8 MiB window behind it for
+  the kernel's out-of-order read-ahead (going back further starts the
+  download again). Folders are listed on first use. Reads report
+  `ViewerEvent::Progress`; a paste counts as done once the summary's
+  bytes are in and reads stop. Ctrl+V of those files back into the same
+  session only sends the keystroke. The folder is unmounted when the app
+  quits; a crashed app's is swept on the next mount. Without FUSE the
+  copy is fetched up front (64 MB at most) as before.
 * **Tunnels:** `StreamOpen::Tunnel { host, port }` asks the host to
   connect to `host:port` (10 s timeout); after `Ready` the stream carries
   that TCP connection's bytes both ways, half-closes included. The viewer
