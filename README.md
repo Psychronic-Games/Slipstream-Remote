@@ -94,7 +94,8 @@ the same signature before installing anything.
   text and files between the computers, browse both, send and receive
   folders, or drag files from your desktop straight onto the remote screen.
   On Linux, files copied over there can be pasted anywhere here at any
-  size: they come over as you paste them, with a progress bar.
+  size: they come over as you paste them, with a progress bar. Long copied
+  text (a big log, say) comes over in the background.
 - **Technician sign-in** — keep your list of devices (with their passwords
   encrypted in the app before station storage) on your station, and sign in
   to several stations at once, other organisations' too. Private stations

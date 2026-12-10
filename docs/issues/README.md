@@ -12,7 +12,7 @@ filed), and GitHub then becomes the place to track them.
 | 01 | [Verify desktop sessions on real machines](01-verify-0.5.0-on-real-machines.md) | testing, **high** |
 | 02 | [Get CI green on Linux, Windows and macOS](02-github-and-ci.md) (green since 2026-10-23; rustfmt and Clippy on Linux since 0.39; Clippy on Windows/macOS, release secrets and issue filing open) | infra |
 | 03 | [macOS: build Slipstream.app on a Mac and test it](03-macos-app.md) (built on GitHub's Macs; sharing and control confirmed on a real Mac 2026-11-08) | macOS |
-| 04 | [Windows service: verify UAC, elevated apps and the login screen](04-windows-service.md) (UAC, login screen and Ctrl+Alt+Del confirmed on real Windows 2026-11-08; finer checks open) | Windows, testing |
+| 04 | [Windows service: verify UAC, elevated apps and the login screen](04-windows-service.md) (UAC, login screen and Ctrl+Alt+Del confirmed on real Windows 2026-11-08; copied files read as the signed-in user since 0.43.3, confirmed; 0.43's first-start setup and password-free install still to try) | Windows, testing |
 | 05 | [Code signing, and downloads browsers trust](05-code-signing.md) | Windows, macOS, infra, **high** |
 | 06 | [Hardware video encoding](06-hardware-encoding.md) (NVENC on Windows and Linux, VA-API; Media Foundation opt-in; slow links switch to OpenH264's screen-content mode since 0.39; VideoToolbox open) | performance, feature |
 | 07 | [Stream the host's audio](07-audio.md) (Windows and Linux done and heard between real machines; Mac hosts left) | feature |
@@ -23,7 +23,7 @@ filed), and GitHub then becomes the place to track them.
 | 12 | [Resume interrupted file transfers](12-resumable-transfers.md) (folders skip finished files since 0.39; single files from an offset open) | feature |
 | 13 | [ARM builds](13-arm-builds.md) | infra |
 | 15 | [Windows: measure direct DXGI capture on real hardware](15-windows-capture-dxgi.md) (implemented in 0.7.1; one read per sent frame since 0.39) | Windows, performance |
-| 16 | [Verify session windows and support tools on real machines](16-session-tools-real-machines.md) | testing |
+| 16 | [Verify session windows and support tools on real machines](16-session-tools-real-machines.md) (copying files and long text from a Windows host onto a Linux viewer confirmed 2026-12-09) | testing |
 | 17 | [Group meetings with incoming calls and mobile Show me](17-group-meetings-and-show-me.md) (implemented in 0.23.0; physical room measurements open) | feature, testing |
 | 18 | [Verify remote management on real hardware](18-remote-management.md) (implemented in 0.33.0; restarts confirmed on real machines; Wake-on-LAN, BMC/vPro consoles and Redfish open) | feature, testing |
 | 19 | [Subspace Relay: a computer's connection through a phone's mobile data](19-subspace-relay.md) (0.34.0; works on several real phones 2026-11-15; detailed checklist and optional modes open) | feature, Android, testing |

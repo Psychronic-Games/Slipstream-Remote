@@ -353,7 +353,11 @@ You can also:
   saved into the folder under the mouse pointer: an open Explorer window, or
   the desktop.
 - **Copy and paste** text between the two computers. The clipboard syncs both
-  ways while connected, unless switched off in Settings.
+  ways while connected, unless switched off in Settings. Long text copied
+  over there (over 1 MB, up to 32 MB, such as a big log) comes over in the
+  background and the session says when it's ready to paste (both computers
+  need 0.44 or later). Text you paste onto the remote screen can be up to
+  8 MB.
 - **Copy and paste files.** Copy files or folders on your computer, click
   into the remote screen and press Ctrl+V (Cmd+V on a Mac): they're
   uploaded and pasted into whatever is in front over there, such as an

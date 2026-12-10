@@ -36,9 +36,14 @@ Copy and paste files:
       an Explorer window on the remote screen. Both arrive, nested folders
       intact.
 - [x] Linux (KDE/Dolphin) → Windows, and Windows → Linux.
-- [ ] Copy files on the remote computer, then paste them locally (the
-      notice says *ready to paste here*).
-- [ ] Too big (over 64 MB): the notice points to *Files*.
+- [x] Copy files on the remote computer, then paste them locally: from a
+      Windows laptop under the service onto a Linux desktop, fetched as
+      pasted with a progress bar (0.43.3, user, 2026-12-09).
+- [ ] Too big (over 64 MB) on Windows and Mac viewers, which fetch copies
+      up front: the notice points to *Files*. (Linux viewers with FUSE
+      have no limit since 0.43.)
+- [x] Long copied text (over 1 MB, 0.44) from the remote computer: a 1.3 MB
+      log out of Notepad (user, 2026-12-09).
 - [ ] Text paste still works (Ctrl+V into Notepad), and Ctrl+C/X/V still
       work in the app's own text fields.
 - [ ] Mac: Cmd+V pastes files (once the Mac build runs, issue 03).

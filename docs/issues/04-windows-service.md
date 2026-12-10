@@ -47,8 +47,10 @@ These matter for real IT support and for unattended servers.
   *No*); a one-time-code link through a service with no unattended
   password; setting one later with Apply settings; Files opening in the
   user's profile; Ctrl+V of files from another computer into Explorer.
-- [ ] On real Windows (0.43.1): files copied in Explorer under the service
-  reach the viewer (0.43.0 sent none; read as the signed-in user since).
+- [x] On real Windows: files copied in Explorer under the service reach the
+  viewer (0.43.0 sent none; SYSTEM isn't shown Explorer's files at all,
+  so since 0.43.3 any copy that isn't text is read as the signed-in user).
+  Confirmed on the user's laptop, 2026-12-09.
 
 ## Status
 

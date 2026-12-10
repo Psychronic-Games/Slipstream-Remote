@@ -109,9 +109,9 @@ day), and the user found sessions "smoother than ever" after it.
   alone (they went to SYSTEM's temporary folder, which Explorer couldn't
   read). Recent links shows 20.
 
-None of the Windows parts of 0.43.0 has run on real Windows yet (built and
-linted for Windows only); the user is testing it with their own station.
-Their first finding: files copied in Explorer on a Windows computer with
+When 0.43.0 was published none of its Windows parts had run on real
+Windows (built and linted for Windows only); the user tested it with
+their own station. Their first finding: files copied in Explorer on a Windows computer with
 the service never reached the viewer (text did), though the same 0.43.0
 host passed under Wine. Explorer renders its copied files on request and,
 it seems, not for the service's SYSTEM host. **0.43.1** reads them as the
@@ -240,7 +240,7 @@ Each in full in the [changelog](../CHANGELOG.md).
 | Copy and paste files (both ways) | ✅ end-to-end test; pasted in Explorer and Dolphin between real machines (user, 2026-11-08) |
 | Remote copy, pasted here as read (0.43, Linux viewers) | ✅ end-to-end test through the FUSE folder; on the user's KDE Wayland session with KIO and `cp` against an X11 test host: files, a 300–400 MB file and nested folders byte-identical, progress bar in the app window, second paste, paste after the link ended, unmounting. From a real Windows laptop under the service onto the user's Linux desktop since 0.43.3 (user, 2026-12-09) |
 | Long copied text (0.44, host → viewer) | ✅ end-to-end test (1.8 MB with non-ASCII text arrives whole; short text unchanged); extras compatibility tests with older viewers. A 1.3 MB log copied in Notepad on the Windows laptop pasted on the Linux desktop (user, 2026-12-09) |
-| Windows first-start setup, service without an unattended password, user folders under the service (0.43) | ⚠️ built and linted for Windows only; station setting covered by the admin suite. To try on real Windows |
+| Windows first-start setup, service without an unattended password, user folders and pastes into Windows under the service (0.43) | ⚠️ built and linted for Windows only; station setting covered by the admin suite. To try on real Windows. (Reading files copied in Explorer under the service, also 0.43, works on the user's laptop since 0.43.3) |
 | Technician accounts, saved devices, several stations | ✅ against a local PHP station: sign-in (wrong password, unknown user), sealed passwords stored unreadable, live presence, connecting through another station with the saved password, admin-only shared list, password reset signing out and clearing secrets; GUI checked by screenshots. In production use on the private station since its October 29 deploy; issue 08's two-computer and revocation checklist isn't recorded item by item |
 | Subspace Relay (0.34) | ✅ loopback QUIC unit tests and the real Linux tunnel between network namespaces (`scripts/test-relay-tunnel.sh`). Used on several real phones with computers online through them (user, 2026-11-15). Which computer systems were used isn't recorded ([issue 19](issues/19-subspace-relay.md)) |
 | Remote management (restarts, wake, controllers) | ✅ end-to-end tests: Redfish power state, graceful restart with authentication and refusals against a local test controller through a real gateway link and port forward; the console forward; restarts refused without Control. Station storage, validation and older-app preservation in the account suite. Restarts (normal, Safe Mode with Networking, BIOS setup) confirmed on real machines (user, 2026-11-08). ⚠️ Wake-on-LAN through a gateway and real Supermicro, iDRAC, iLO or vPro controllers not yet tried ([issue 18](issues/18-remote-management.md)) |
@@ -363,9 +363,12 @@ Each in full in the [changelog](../CHANGELOG.md).
 Each step has an issue with tasks and pointers into the code in
 [issues/](issues/README.md).
 
-0. **Findings from testing 0.43.0** on real machines (the user's own
-   station first; its Windows parts have only been built), then
-   **usability polish from production use** (ongoing). Then perhaps
+0. **Findings from testing 0.43–0.44** on real machines (copying files
+   and long text from the Windows laptop onto the Linux desktop is
+   confirmed; still to try on real Windows: the first-start setup, a
+   service without an unattended password, Files in the user's folders
+   and Ctrl+V of files into Windows under the service), then **usability
+   polish from production use** (ongoing). Then perhaps
    pasting remote copies on Windows viewers as they're read (virtual
    files), long text pasted onto the remote screen on a stream of its own
    too, and the pointer apart from the video for Wayland hosts. **Dragging
