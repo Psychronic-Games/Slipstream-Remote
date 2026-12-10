@@ -368,7 +368,16 @@ Each step has an issue with tasks and pointers into the code in
    **usability polish from production use** (ongoing). Then perhaps
    pasting remote copies on Windows viewers as they're read (virtual
    files), long text pasted onto the remote screen on a stream of its own
-   too, and the pointer apart from the video for Wayland hosts.
+   too, and the pointer apart from the video for Wayland hosts. **Dragging
+   files out of the session window** onto the local desktop (so they land
+   where dropped; KDE puts a Ctrl+V paste at its first free spot) is on
+   hold at the user's choice (2026-12-09). Looked feasible: on a Wayland
+   viewer, start the drag on winit's own connection
+   (`wayland-backend` `from_foreign_display`, sctk's data device, a
+   pointer of our own for the press serial) with `clipfs` paths; on a
+   Windows host, ask Explorer as the signed-in user for the selection in
+   the window where the drag began, and press Escape there to cancel the
+   remote drag. Every step needs a real mouse to test.
 1. **Saved-password vault** (audit, high; on hold while the design is
    considered): derive separate sign-in and vault keys on the client so the
    station never sees what opens saved passwords; needs a station/app
