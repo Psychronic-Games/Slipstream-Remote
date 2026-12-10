@@ -171,6 +171,8 @@ type SetRequest = (Clip, Option<tokio::sync::oneshot::Sender<()>>);
 #[derive(Clone)]
 pub struct Clipboard {
     tx: mpsc::Sender<SetRequest>,
+    /// Long copied text waiting for the other side to fetch it.
+    offered: Arc<Mutex<Option<Arc<String>>>>,
 }
 
 impl Clipboard {
@@ -192,7 +194,18 @@ impl Clipboard {
                 }
             })
             .ok()?;
-        ready_rx.recv().ok()?.then_some(Self { tx })
+        ready_rx.recv().ok()?.then_some(Self { tx, offered: Default::default() })
+    }
+
+    /// Keeps copied text for the other side to fetch (too long to send
+    /// along with input); the newest copy replaces it.
+    pub fn offer_text(&self, text: String) {
+        *self.offered.lock().unwrap() = Some(Arc::new(text));
+    }
+
+    /// The text [`offer_text`](Self::offer_text) keeps.
+    pub fn offered_text(&self) -> Option<Arc<String>> {
+        self.offered.lock().unwrap().clone()
     }
 
     /// Replaces the local clipboard text (from the remote side).

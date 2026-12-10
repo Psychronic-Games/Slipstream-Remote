@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-09, at **0.43.3** (build 255, published 2026-12-09).
+*Updated 2026-12-09, at **0.44.0** (build 257, published 2026-12-09).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -14,7 +14,7 @@ downloads) and a private station. The main features (sessions, files,
 clipboard, sound, chat, support tools, meetings, technician accounts, remote
 management, Subspace Relay, the Windows and Linux services, the Android
 viewer/host, signed self-updates) are implemented and covered by automated
-end-to-end tests: 290 workspace tests, station PHP/Node regressions, Wine
+end-to-end tests: 291 workspace tests, station PHP/Node regressions, Wine
 checks for the Windows build, native UI audits and slow-link sweeps
 (`scripts/test-slow-link.py`). CI builds and tests every push on Linux,
 Windows and macOS, with rustfmt and strict Clippy on Linux.
@@ -129,12 +129,22 @@ logs each clipboard change, read and offer. Its log then showed the cause:
 after a copy in Explorer, `IsClipboardFormatAvailable(CF_HDROP)` was false
 for the SYSTEM host, so the reader was never asked. **0.43.3** asks the
 user-side reader whenever a clipboard change isn't text the host can read
-itself; to confirm on that laptop.
+itself. **Confirmed by the user the same evening**: files copied on the
+Windows laptop paste straight onto the Linux desktop. KDE places a pasted
+item at the desktop's first free spot rather than at the pointer (KDE bug
+470922), which Slipstream can't change.
+
+**0.44.0** sends copied text over 1 MiB from host to viewer on a stream of
+its own (`HostMsg::ClipboardTextReady`, `StreamOpen::ClipboardText`, for
+viewers that set `HelloExtras::large_text`), up to 32 MiB, instead of
+dropping it; covered by an end-to-end test.
 
 ## Recent releases
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.44.0**: long copied text (over 1 MiB, up to 32 MiB) comes from the
+  remote computer in the background, off the input stream.
 - **0.43.3**: under the Windows service, any copy that isn't text is read
   as the signed-in user (SYSTEM doesn't see Explorer's files listed).
 - **0.43.2**: under the Windows service, copied files read by Slipstream
@@ -228,7 +238,8 @@ Each in full in the [changelog](../CHANGELOG.md).
 | Linux → Windows Server 2016 VM over the internet | ✅ direct path, 20–50 ms round trip. Earlier measurements: DXGI capture 1.8 ms/frame, encoding 23 ms/frame, about 34 fps. Current camera-mode encoding needs remeasurement there; Speed/Low bandwidth can reduce moving-picture resolution, while Balanced/Quality preserve resolution. |
 | File manager, chat, clipboard | ✅ end-to-end tests; real KDE clipboard; Windows host under Wine |
 | Copy and paste files (both ways) | ✅ end-to-end test; pasted in Explorer and Dolphin between real machines (user, 2026-11-08) |
-| Remote copy, pasted here as read (0.43, Linux viewers) | ✅ end-to-end test through the FUSE folder; on the user's KDE Wayland session with KIO and `cp` against an X11 test host: files, a 300–400 MB file and nested folders byte-identical, progress bar in the app window, second paste, paste after the link ended, unmounting. ⚠️ Not yet with a real Windows host and a typed Ctrl+C |
+| Remote copy, pasted here as read (0.43, Linux viewers) | ✅ end-to-end test through the FUSE folder; on the user's KDE Wayland session with KIO and `cp` against an X11 test host: files, a 300–400 MB file and nested folders byte-identical, progress bar in the app window, second paste, paste after the link ended, unmounting. From a real Windows laptop under the service onto the user's Linux desktop since 0.43.3 (user, 2026-12-09) |
+| Long copied text (0.44, host → viewer) | ✅ end-to-end test (1.8 MB with non-ASCII text arrives whole; short text unchanged); extras compatibility tests with older viewers. To try between real machines |
 | Windows first-start setup, service without an unattended password, user folders under the service (0.43) | ⚠️ built and linted for Windows only; station setting covered by the admin suite. To try on real Windows |
 | Technician accounts, saved devices, several stations | ✅ against a local PHP station: sign-in (wrong password, unknown user), sealed passwords stored unreadable, live presence, connecting through another station with the saved password, admin-only shared list, password reset signing out and clearing secrets; GUI checked by screenshots. In production use on the private station since its October 29 deploy; issue 08's two-computer and revocation checklist isn't recorded item by item |
 | Subspace Relay (0.34) | ✅ loopback QUIC unit tests and the real Linux tunnel between network namespaces (`scripts/test-relay-tunnel.sh`). Used on several real phones with computers online through them (user, 2026-11-15). Which computer systems were used isn't recorded ([issue 19](issues/19-subspace-relay.md)) |
@@ -328,10 +339,11 @@ Each in full in the [changelog](../CHANGELOG.md).
 - **File transfer**: a folder sent again skips files already there at the
   same size (0.39), but an interrupted large file starts again from the
   beginning ([issue 12](issues/12-resumable-transfers.md)).
-- **Copying large text**: text over 1 MiB isn't sent through the clipboard
-  either way (it shares the stream that carries input and frame
-  acknowledgements, and a big copy froze both on slow links). The user hit
-  it copying a 1.3 MB log out of Notepad.
+- **Copying large text**: from the remote computer, text over 1 MiB comes
+  on its own stream since 0.44 (up to 32 MiB; both ends 0.44). The other
+  way, text pasted onto the remote screen still goes along with input, up
+  to 8 MiB; moving that to a stream needs the paste keystroke held until
+  the text is there.
 - **Copying files from the remote computer**: fetched as pasted, at any
   size, only on Linux viewers with FUSE; the link must stay open until the
   paste finishes. Windows and Mac viewers fetch copies of up to 64 MB or
@@ -355,9 +367,8 @@ Each step has an issue with tasks and pointers into the code in
    station first; its Windows parts have only been built), then
    **usability polish from production use** (ongoing). Then perhaps
    pasting remote copies on Windows viewers as they're read (virtual
-   files), **large copied text** (over 1 MiB) sent on a stream of its own
-   in the background instead of being dropped, and the pointer apart from
-   the video for Wayland hosts.
+   files), long text pasted onto the remote screen on a stream of its own
+   too, and the pointer apart from the video for Wayland hosts.
 1. **Saved-password vault** (audit, high; on hold while the design is
    considered): derive separate sign-in and vault keys on the client so the
    station never sees what opens saved passwords; needs a station/app

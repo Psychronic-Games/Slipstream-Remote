@@ -243,7 +243,7 @@ protocol, the latency control loop and the platform backends.
 - Android host audio/clipboard/files; sound from Mac hosts
 - Pasting files copied on the remote computer as they're read on Windows
   viewers too (Linux does it since 0.43)
-- Copying large text (over 1 MB) through the clipboard
+- Pasting long text (over 8 MB) onto the remote screen
 - Resuming an interrupted large file from where it stopped
 - Windows and macOS code signing
 

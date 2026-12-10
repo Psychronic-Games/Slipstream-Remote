@@ -424,6 +424,34 @@ impl ViewerSession {
 const AUTO_FETCH_BYTES: u64 = 64 << 20;
 const AUTO_FETCH_FILES: u64 = 500;
 
+/// Fetches long text copied on the remote computer (announced by
+/// `HostMsg::ClipboardTextReady`) and puts it on this computer's clipboard.
+async fn fetch_clipboard_text(fs: RemoteFs, clipboard: Clipboard, events: mpsc::UnboundedSender<ViewerEvent>) {
+    let result = async {
+        let (_send, mut recv, reply) = fs.ask(slipstream_core::proto::StreamOpen::ClipboardText).await?;
+        let slipstream_core::proto::StreamReply::File { size } = reply else { bail!("unexpected reply {reply:?}") };
+        anyhow::ensure!(size as usize <= slipstream_core::proto::MAX_LARGE_CLIP_TEXT, "the copied text is too long");
+        let mut data = Vec::with_capacity(size as usize);
+        let mut buf = vec![0u8; 256 * 1024];
+        while (data.len() as u64) < size {
+            let Some(n) = recv.read(&mut buf).await? else { break };
+            data.extend_from_slice(&buf[..n.min(size as usize - data.len())]);
+        }
+        anyhow::ensure!(data.len() as u64 == size, "the copied text was cut short");
+        let text = String::from_utf8(data).context("the copied text isn't valid text")?;
+        clipboard.set_text(text);
+        anyhow::Ok(size)
+    }
+    .await;
+    let notice = match result {
+        Ok(size) => {
+            format!("Copied {:.1} MB of text from the remote computer — ready to paste here", size as f64 / 1048576.0)
+        }
+        Err(e) => format!("Couldn't copy the remote computer's text: {e:#}"),
+    };
+    let _ = events.send(ViewerEvent::Notice(notice));
+}
+
 /// Fetches files copied on the remote computer and puts them on this
 /// computer's clipboard.
 async fn fetch_clipboard_files(
@@ -500,7 +528,11 @@ pub(crate) async fn connect(
     // ignore the extras and open it as before). Every link asks for the
     // host's pointer apart from the picture (see `ViewerEvent::Pointer`).
     let hello = ViewerMsg::Hello { version: PROTOCOL_VERSION, viewer_name };
-    write_msg(&mut send, &(hello, HelloExtras { chat_only: mode == LinkMode::ChatOnly, local_pointer: true })).await?;
+    write_msg(
+        &mut send,
+        &(hello, HelloExtras { chat_only: mode == LinkMode::ChatOnly, local_pointer: true, large_text: true }),
+    )
+    .await?;
 
     on_progress("Authenticating…".into());
     let pakes = match expect_msg_max::<HostMsg>(&mut recv, PRE_AUTH_MESSAGE).await? {
@@ -1024,6 +1056,18 @@ async fn session(
                                 RemoteFs::new(conn.clone()),
                                 c.clone(),
                                 items,
+                                events.clone(),
+                            ))));
+                        }
+                    }
+                    // Long text copied over there: fetched off the control
+                    // stream (the newest copy replaces a fetch under way).
+                    HostMsg::ClipboardTextReady { bytes } => {
+                        let Some(c) = &clipboard else { continue };
+                        if bytes as usize <= slipstream_core::proto::MAX_LARGE_CLIP_TEXT {
+                            _clip_fetch = Some(Abort(tokio::spawn(fetch_clipboard_text(
+                                RemoteFs::new(conn.clone()),
+                                c.clone(),
                                 events.clone(),
                             ))));
                         }

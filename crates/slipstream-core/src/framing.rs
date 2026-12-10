@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn hello_extras_stay_compatible_both_ways() {
-        let extras = HelloExtras { chat_only: true, local_pointer: true };
+        let extras = HelloExtras { chat_only: true, local_pointer: true, large_text: true };
         let with = postcard::to_stdvec(&(hello(), extras.clone())).unwrap();
         let without = postcard::to_stdvec(&hello()).unwrap();
 
@@ -154,7 +154,14 @@ mod tests {
         let mut older = without.clone();
         older.push(1);
         let (_, read) = decode_with_extras::<ViewerMsg, HelloExtras>(&older).unwrap();
-        assert_eq!(read, HelloExtras { chat_only: true, local_pointer: false });
+        assert_eq!(read, HelloExtras { chat_only: true, local_pointer: false, large_text: false });
+
+        // One from before `large_text` (0.43.2 and older) sent two: long
+        // copied text isn't announced to it.
+        let mut two = without.clone();
+        two.extend([0, 1]);
+        let (_, read) = decode_with_extras::<ViewerMsg, HelloExtras>(&two).unwrap();
+        assert_eq!(read, HelloExtras { chat_only: false, local_pointer: true, large_text: false });
 
         // Unreadable extras fall back to the default rather than failing.
         let mut junk = without.clone();

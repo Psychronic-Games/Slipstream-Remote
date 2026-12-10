@@ -13,6 +13,13 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Copy long text over there, paste it here.** Text copied on the remote
+  computer over 1 MB (a long log in Notepad, say) was left behind, because
+  it would have held up the mouse and the picture while it came over. It
+  now comes over by itself in the background, up to 32 MB, and is ready
+  to paste with a note in the session window. Needs this version on both
+  computers; with an older one either side, it stays as before.
+
 ## 0.43.3 — 2026-12-09
 
 - **Files copied on a Windows computer with the service, found at last.**

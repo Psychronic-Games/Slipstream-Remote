@@ -220,6 +220,17 @@ async fn handle(
                 _ = stopped => {},
             }
         }
+        StreamOpen::ClipboardText => {
+            let Some(text) = clipboard.as_ref().and_then(|c| c.offered_text()) else {
+                return reply(&mut send, &denied("Copying text from here")).await;
+            };
+            reply(&mut send, &StreamReply::File { size: text.len() as u64 }).await?;
+            send.set_priority(BULK_PRIORITY).ok();
+            for chunk in text.as_bytes().chunks(CHUNK) {
+                send.write_all(chunk).await?;
+            }
+            send.finish()?;
+        }
         StreamOpen::ClipboardFiles { batch } => {
             let r = match &clipboard {
                 Some(cb) if policy.receive => {

@@ -192,6 +192,7 @@ pub async fn run_session(inner: Arc<Inner>, conn: Connection, host_id: iroh::End
     // Until then it gets no displays, and input as the permission says.
     let deferred = extras.chat_only;
     let local_pointer = extras.local_pointer;
+    let large_text = extras.large_text;
     let (backend, screen) = if deferred {
         (None, Screen { input_supported: true, ..Default::default() })
     } else {
@@ -248,6 +249,7 @@ pub async fn run_session(inner: Arc<Inner>, conn: Connection, host_id: iroh::End
         cmd_rx,
         viewing.clone(),
         local_pointer,
+        large_text,
     )
     .await
     {
@@ -593,6 +595,7 @@ async fn session_loop(
     mut cmds: mpsc::UnboundedReceiver<HostSessionCmd>,
     viewing: Arc<Viewing>,
     local_pointer: bool,
+    large_text: bool,
 ) -> Result<String> {
     let mut recv = MsgReader::<ViewerMsg>::spawn(recv);
     // A viewer that draws the pointer itself gets it from here, and the
@@ -946,8 +949,17 @@ async fn session_loop(
             }
             // Nothing copied here goes to a chat-only link.
             Some(clip) = clip_rx.recv() => if viewing.get() { match clip {
-                Clip::Text(text) if text.len() <= 1 << 20 => {
+                Clip::Text(text) if text.len() <= slipstream_core::proto::INLINE_CLIP_TEXT => {
                     write_msg(&mut send, &HostMsg::Clipboard(ClipboardData::Text(text))).await?;
+                }
+                // Too long to go along with input: the viewer fetches it
+                // on a stream of its own (current viewers only).
+                Clip::Text(text) if large_text && text.len() <= slipstream_core::proto::MAX_LARGE_CLIP_TEXT => {
+                    if let Some(c) = &clipboard {
+                        let bytes = text.len() as u64;
+                        c.offer_text(text);
+                        write_msg(&mut send, &HostMsg::ClipboardTextReady { bytes }).await?;
+                    }
                 }
                 Clip::Text(_) => {}
                 // Copied files: tell the viewer what they are (it decides

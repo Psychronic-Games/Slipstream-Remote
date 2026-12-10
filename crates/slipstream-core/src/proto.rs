@@ -153,7 +153,19 @@ pub enum HostMsg {
         shape: u32,
         at: Option<(u32, i32, i32)>,
     },
+    /// Text copied on the host too long for [`HostMsg::Clipboard`]: the
+    /// viewer fetches it with [`StreamOpen::ClipboardText`], off the
+    /// control stream. Only to viewers whose `HelloExtras::large_text` is set.
+    ClipboardTextReady {
+        bytes: u64,
+    },
 }
+
+/// Copied text longer than this goes over its own stream
+/// ([`HostMsg::ClipboardTextReady`]), not the control stream.
+pub const INLINE_CLIP_TEXT: usize = 1 << 20;
+/// The longest copied text sent at all, whichever way.
+pub const MAX_LARGE_CLIP_TEXT: usize = 32 << 20;
 
 /// The largest side of a [`HostMsg::PointerShape`].
 pub const POINTER_MAX_EDGE: u16 = 256;
@@ -187,6 +199,9 @@ pub struct HelloExtras {
     /// [`HostMsg::PointerShape`] and [`HostMsg::Pointer`] and leave the
     /// pointer out of the video, where the host can.
     pub local_pointer: bool,
+    /// The viewer fetches long copied text itself: send it
+    /// [`HostMsg::ClipboardTextReady`] instead of dropping the text.
+    pub large_text: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -487,6 +502,10 @@ pub enum StreamOpen {
     Power {
         action: PowerAction,
     },
+    /// The long copied text announced by [`HostMsg::ClipboardTextReady`]:
+    /// [`StreamReply::File`] with its size, then that many bytes of UTF-8.
+    /// Appended: older hosts never announce it.
+    ClipboardText,
 }
 
 /// What [`StreamOpen::Power`] asks for.

@@ -1217,6 +1217,54 @@ mod tests {
         host.shutdown().await;
     }
 
+    /// Text copied on the host too long to go along with input (over 1 MiB)
+    /// is fetched on its own stream and lands whole on the viewer's
+    /// clipboard; short text still goes the usual way.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn long_copied_text_comes_over_on_its_own_stream() {
+        use slipstream_platform::clipboard::{Clip, ClipboardSource};
+        let host_clip = Arc::new(Mutex::new(None::<Clip>));
+        let viewer_clip = Arc::new(Mutex::new(None::<Clip>));
+        let (host, _hev, hdir) = client_with("lthost", true, ClipboardSource::Memory(host_clip.clone()), |_| {}).await;
+        let (viewer, _vev, vdir) =
+            client_with("ltviewer", false, ClipboardSource::Memory(viewer_clip.clone()), |_| {}).await;
+        let (session, mut events) =
+            viewer.connect_direct(host.endpoint_addr(), "correct horse battery", |_| {}).await.unwrap();
+        let wait_text = |clip: &Arc<Mutex<Option<Clip>>>, want: &str| {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while Instant::now() < deadline {
+                if let Some(Clip::Text(t)) = &*clip.lock().unwrap()
+                    && t == want
+                {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            false
+        };
+        // A 1.3 MB log, say, with lines and some non-ASCII text.
+        let long: String = (0..50_000).map(|i| format!("{i:05} entrée log line — ok\n")).collect();
+        assert!(long.len() > 1 << 20);
+        *host_clip.lock().unwrap() = Some(Clip::Text(long.clone()));
+        assert!(tokio::task::block_in_place(|| wait_text(&viewer_clip, &long)), "the long text didn't arrive whole");
+        assert!(
+            wait_for(
+                &mut events,
+                |e| matches!(e, ViewerEvent::Notice(n) if n.contains("MB of text from the remote computer"))
+            )
+            .await
+        );
+        // Short text, the usual way.
+        *host_clip.lock().unwrap() = Some(Clip::Text("short".into()));
+        assert!(tokio::task::block_in_place(|| wait_text(&viewer_clip, "short")));
+
+        drop(session);
+        viewer.shutdown().await;
+        host.shutdown().await;
+        let _ = std::fs::remove_dir_all(hdir);
+        let _ = std::fs::remove_dir_all(vdir);
+    }
+
     /// Copied files: pasted from the viewer onto the host's clipboard, and
     /// fetched from the host's clipboard onto the viewer's.
     #[tokio::test(flavor = "multi_thread")]

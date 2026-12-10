@@ -182,6 +182,14 @@ gets the new password only.
   `StreamReply`. An upload names a target: the default folder, a folder
   path, `UnderCursor`, which on Windows asks Explorer which folder window
   is under the pointer (used for drag and drop), or `Clipboard { batch }`.
+* **Copied text:** up to 1 MiB goes as `ClipboardData::Text` on the
+  control stream. Longer text copied on a host (up to 32 MiB) would hold up
+  input and frame acknowledgements there, so the host keeps it
+  (`Clipboard::offer_text`) and sends `HostMsg::ClipboardTextReady
+  { bytes }`, only to viewers that set `HelloExtras::large_text`; the
+  viewer fetches it with `StreamOpen::ClipboardText` (`StreamReply::File`,
+  then the bytes, at bulk priority) and puts it on its clipboard. Text a
+  viewer pastes goes as `ClipboardData::Text`, up to 8 MiB.
 * **Copied files:** the clipboard holds text or a file list. A host's
   file list goes to the viewer as a summary (`ClipboardData::Files`: names,
   total size and count) and the viewer downloads it, if small enough, into
