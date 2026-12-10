@@ -13,6 +13,12 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **Files copied on a Windows computer with the service, found at last.**
+  0.43.2's log showed why nothing arrived: to the service, Windows lists
+  no files on the clipboard at all after a copy in Explorer, so it never
+  asked for them. It now asks Slipstream running as the signed-in user
+  whenever a copy isn't text. Only that computer needs this version.
+
 ## 0.43.2 — 2026-12-09
 
 - **Copying the same files again on a Windows computer counts.** Files

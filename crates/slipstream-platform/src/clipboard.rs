@@ -87,36 +87,41 @@ pub fn read_files_as_user(reader: fn() -> Option<Vec<PathBuf>>) {
     let _ = USER_FILE_LIST.set(reader);
 }
 
-/// Copied files through the signed-in user, once per clipboard change (the
-/// clipboard is checked every 400 ms; the reader starts a process).
+/// What's on the clipboard, for the service's SYSTEM host, once per
+/// clipboard change. Text it reads itself. Files copied in Explorer it
+/// doesn't even see listed (on a real laptop, `CF_HDROP` was never
+/// "available" to SYSTEM), so whatever isn't text is asked of `reader`,
+/// which runs as the signed-in user.
 #[cfg(target_os = "windows")]
 fn read_as_user(cb: &mut arboard::Clipboard, reader: fn() -> Option<Vec<PathBuf>>) -> Option<Clip> {
     use windows_sys::Win32::System::DataExchange::{GetClipboardSequenceNumber, IsClipboardFormatAvailable};
     const CF_HDROP: u32 = 15;
     static SEEN: Mutex<Option<(u32, Option<Clip>)>> = Mutex::new(None);
     // SAFETY: plain queries; neither opens the clipboard nor asks its owner.
-    let (sequence, files) = unsafe { (GetClipboardSequenceNumber(), IsClipboardFormatAvailable(CF_HDROP) != 0) };
-    // Once a copy, in the service's log: what Windows says is there.
-    static NOTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
-    if NOTED.swap(sequence, std::sync::atomic::Ordering::Relaxed) != sequence {
-        tracing::info!(sequence, files, "the clipboard changed");
-    }
-    if !files {
-        return cb.get_text().ok().map(Clip::Text);
-    }
+    let (sequence, listed) = unsafe { (GetClipboardSequenceNumber(), IsClipboardFormatAvailable(CF_HDROP) != 0) };
     let mut seen = SEEN.lock().unwrap();
     if let Some((s, clip)) = &*seen
         && *s == sequence
     {
         return clip.clone();
     }
-    let files = reader();
-    tracing::info!(
-        sequence,
-        files = files.as_ref().map(Vec::len),
-        "files copied on this computer, read as the signed-in user"
-    );
-    let clip = files.filter(|f| !f.is_empty()).map(Clip::Files);
+    let text = if listed { None } else { cb.get_text().ok() };
+    let clip = match text {
+        Some(text) => {
+            tracing::info!(sequence, "the clipboard changed: text");
+            Some(Clip::Text(text))
+        }
+        None => {
+            let files = reader();
+            tracing::info!(
+                sequence,
+                listed,
+                files = files.as_ref().map(Vec::len),
+                "the clipboard changed: files, read as the signed-in user"
+            );
+            files.filter(|f| !f.is_empty()).map(Clip::Files)
+        }
+    };
     *seen = Some((sequence, clip.clone()));
     clip
 }

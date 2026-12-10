@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-09, at **0.43.2** (build 253, published 2026-12-09).
+*Updated 2026-12-09, at **0.43.3** (build 255, published 2026-12-09).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -125,12 +125,18 @@ arrive either, and the service logged no PowerShell error. **0.43.2**
 counts a new Windows clipboard sequence number with files as a new copy
 even when they're the same, reads the files by starting Slipstream itself
 as the user (`--print-clipboard-files`, PowerShell as the fallback), and
-logs each clipboard change, read and offer.
+logs each clipboard change, read and offer. Its log then showed the cause:
+after a copy in Explorer, `IsClipboardFormatAvailable(CF_HDROP)` was false
+for the SYSTEM host, so the reader was never asked. **0.43.3** asks the
+user-side reader whenever a clipboard change isn't text the host can read
+itself; to confirm on that laptop.
 
 ## Recent releases
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.43.3**: under the Windows service, any copy that isn't text is read
+  as the signed-in user (SYSTEM doesn't see Explorer's files listed).
 - **0.43.2**: under the Windows service, copied files read by Slipstream
   itself as the signed-in user; the same files copied again are sent
   again; the service logs clipboard changes, reads and offers.
