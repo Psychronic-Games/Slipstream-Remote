@@ -96,6 +96,11 @@ fn read_as_user(cb: &mut arboard::Clipboard, reader: fn() -> Option<Vec<PathBuf>
     static SEEN: Mutex<Option<(u32, Option<Clip>)>> = Mutex::new(None);
     // SAFETY: plain queries; neither opens the clipboard nor asks its owner.
     let (sequence, files) = unsafe { (GetClipboardSequenceNumber(), IsClipboardFormatAvailable(CF_HDROP) != 0) };
+    // Once a copy, in the service's log: what Windows says is there.
+    static NOTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+    if NOTED.swap(sequence, std::sync::atomic::Ordering::Relaxed) != sequence {
+        tracing::info!(sequence, files, "the clipboard changed");
+    }
     if !files {
         return cb.get_text().ok().map(Clip::Text);
     }

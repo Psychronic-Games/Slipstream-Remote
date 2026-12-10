@@ -12,6 +12,11 @@ pub mod approval;
 #[cfg(target_os = "linux")]
 pub mod clipfs;
 
+/// Run as `slipstream --print-clipboard-files` (by the Windows service, as
+/// the signed-in user): prints the files copied on the clipboard, a line
+/// each, and exits.
+pub const CLIPBOARD_FILES_ARG: &str = "--print-clipboard-files";
+
 /// The Windows service's host: files copied in Explorer are read as the
 /// signed-in user (SYSTEM gets none; see `slipstream_platform::clipboard`).
 #[cfg(windows)]

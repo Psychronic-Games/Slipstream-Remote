@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-09, at **0.43.2** (build 252, published 2026-12-09).
+*Updated 2026-12-09, at **0.43.2** (build 253, published 2026-12-09).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -120,16 +120,20 @@ signed-in user (`desktop_shell::clipboard_files`, through PowerShell's
 laptop. With 0.43.1 the copy still didn't arrive: the driver had stayed on
 the laptop's clipboard since the earlier attempts, so when the updated host
 started it was its "starting" content, and copying the same file again
-looked unchanged. **0.43.2** counts a new Windows clipboard sequence number
-with files as a new copy even when they're the same, and logs each read
-and offer.
+looked unchanged. But a file never copied before (an 8 GB ISO) didn't
+arrive either, and the service logged no PowerShell error. **0.43.2**
+counts a new Windows clipboard sequence number with files as a new copy
+even when they're the same, reads the files by starting Slipstream itself
+as the user (`--print-clipboard-files`, PowerShell as the fallback), and
+logs each clipboard change, read and offer.
 
 ## Recent releases
 
 Each in full in the [changelog](../CHANGELOG.md).
 
-- **0.43.2**: the same files copied again on Windows are sent again;
-  the service logs copied-file reads and offers.
+- **0.43.2**: under the Windows service, copied files read by Slipstream
+  itself as the signed-in user; the same files copied again are sent
+  again; the service logs clipboard changes, reads and offers.
 - **0.43.1**: files copied in Explorer under the Windows service reach the
   viewer (read as the signed-in user).
 - **0.43.0**: copy on the remote computer and paste anywhere on a Linux

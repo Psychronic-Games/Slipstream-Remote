@@ -212,9 +212,12 @@ gets the new password only.
 * **Copied files under the Windows service:** its host runs as SYSTEM, and
   Explorer's copied files (CF_HDROP, rendered on request) don't reach it,
   though text does. When `IsClipboardFormatAvailable(CF_HDROP)` says files
-  are there, the host reads the list as the signed-in user (PowerShell's
-  `Clipboard.GetFileDropList` under their token), once per
-  `GetClipboardSequenceNumber`.
+  are there, the host reads the list as the signed-in user, once per
+  `GetClipboardSequenceNumber`: it starts its own program under their
+  token (`slipstream --print-clipboard-files`, at most 60 KB of paths
+  through the pipe), then PowerShell's `Clipboard.GetFileDropList` if that
+  finds nothing. A new sequence number with files counts as a new copy
+  even when the files are the same.
 * **Tunnels:** `StreamOpen::Tunnel { host, port }` asks the host to
   connect to `host:port` (10 s timeout); after `Ready` the stream carries
   that TCP connection's bytes both ways, half-closes included. The viewer

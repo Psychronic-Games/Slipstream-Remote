@@ -275,23 +275,54 @@ mod native {
     /// sees them (the service's SYSTEM host gets none from Explorer). One
     /// path a line, UTF-8; `None` without a signed-in user or on failure.
     pub fn clipboard_files() -> Option<Vec<PathBuf>> {
-        let user = interactive_user().ok().flatten()?;
+        let user = match interactive_user() {
+            Ok(Some(user)) => user,
+            Ok(None) => {
+                tracing::warn!("copied files: not hosting through the service");
+                return None;
+            }
+            Err(e) => {
+                tracing::warn!("copied files: {e:#}");
+                return None;
+            }
+        };
+        let lines = |out: Vec<u8>| -> Vec<PathBuf> {
+            String::from_utf8_lossy(&out)
+                .trim_start_matches('\u{feff}')
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(PathBuf::from)
+                .collect()
+        };
+        // This program, started as the user: the same clipboard reading as
+        // an app hosting without the service.
+        match std::env::current_exe()
+            .map_err(anyhow::Error::from)
+            .and_then(|exe| user_run(&exe, crate::CLIPBOARD_FILES_ARG, &user, true))
+        {
+            Ok(out) => {
+                let files = lines(out);
+                tracing::info!(files = files.len(), "copied files, read by this app as the signed-in user");
+                if !files.is_empty() {
+                    return Some(files);
+                }
+            }
+            Err(e) => tracing::warn!("copied files, read by this app as the signed-in user: {e:#}"),
+        }
+        // Else PowerShell's clipboard, also as the user.
         let script = "$ErrorActionPreference='Stop';\
              [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding $false;\
              Add-Type -AssemblyName System.Windows.Forms;\
              foreach($f in [System.Windows.Forms.Clipboard]::GetFileDropList()){[Console]::WriteLine($f)}";
         match user_query(&powershell(), script, &user, true) {
-            Ok(out) => Some(
-                String::from_utf8_lossy(&out)
-                    .trim_start_matches('\u{feff}')
-                    .lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty())
-                    .map(PathBuf::from)
-                    .collect(),
-            ),
+            Ok(out) => {
+                let files = lines(out);
+                tracing::info!(files = files.len(), "copied files, read by PowerShell as the signed-in user");
+                Some(files)
+            }
             Err(e) => {
-                tracing::warn!("reading copied files as the signed-in user: {e:#}");
+                tracing::warn!("copied files, read by PowerShell as the signed-in user: {e:#}");
                 None
             }
         }
@@ -437,6 +468,12 @@ mod native {
     }
 
     fn user_query(exe: &std::path::Path, script: &str, user: &OwnedHandle, capture: bool) -> Result<Vec<u8>> {
+        user_run(exe, &format!("-NoProfile -NonInteractive -STA -Command \"{script}\""), user, capture)
+    }
+
+    /// Runs `exe args` as `user`, hidden, on their desktop; its output (when
+    /// `capture`) must stay under the 64 KiB pipe, as it's read at the end.
+    fn user_run(exe: &std::path::Path, args: &str, user: &OwnedHandle, capture: bool) -> Result<Vec<u8>> {
         // Bounded output (< 8000 chars) fits the pipe, so waiting before
         // reading cannot deadlock. No result or user path is written to disk.
         unsafe {
@@ -467,8 +504,7 @@ mod native {
                 return Err(std::io::Error::last_os_error().into());
             }
             let application = wide(&exe.to_string_lossy());
-            let mut command =
-                wide(&format!("\"{}\" -NoProfile -NonInteractive -STA -Command \"{}\"", exe.display(), script));
+            let mut command = wide(&format!("\"{}\" {args}", exe.display()));
             let desktop = wide("winsta0\\default");
             // Limit inheritance to this output pipe, never other service
             // handles or another simultaneous drop's private pipe.

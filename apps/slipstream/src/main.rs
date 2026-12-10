@@ -311,7 +311,32 @@ enum ServiceCmd {
     },
 }
 
+/// `--print-clipboard-files`: the files copied on this clipboard, a line
+/// each (UTF-8), for the Windows service, which starts this as the
+/// signed-in user (Explorer won't hand them to the service's own account).
+/// At most 60 KB: the service reads it through a 64 KiB pipe at the end.
+fn print_clipboard_files() -> i32 {
+    use std::io::Write;
+    let Some(slipstream_platform::clipboard::Clip::Files(files)) = slipstream_platform::clipboard::read_local() else {
+        return 0;
+    };
+    let mut out = String::new();
+    for f in files {
+        let line = format!("{}\n", f.display());
+        if out.len() + line.len() > 60_000 {
+            break;
+        }
+        out.push_str(&line);
+    }
+    let mut stdout = std::io::stdout();
+    if stdout.write_all(out.as_bytes()).and_then(|()| stdout.flush()).is_err() { 1 } else { 0 }
+}
+
 fn main() -> anyhow::Result<()> {
+    // The Windows service asking, as the signed-in user, what was copied.
+    if std::env::args().nth(1).as_deref() == Some(slipstream_session::CLIPBOARD_FILES_ARG) {
+        std::process::exit(print_clipboard_files());
+    }
     // A copy started to try one graphics driver (see gui::graphics).
     #[cfg(windows)]
     if let Ok(which) = std::env::var(gui::GRAPHICS_PROBE) {

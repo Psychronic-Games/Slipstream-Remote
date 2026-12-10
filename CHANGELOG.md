@@ -20,9 +20,15 @@ show in small print: `0.6.0 (build N · commit)`.
   an update restarted Slipstream) didn't come through when copied again,
   because they looked unchanged. Every new Ctrl+C (or *Copy*) of files is
   now sent, the same ones included.
-- The Windows service's log notes each copy of files it reads, and each
-  one it offers to the viewing computer, so a copy that doesn't arrive
-  shows where it stopped.
+- **Files copied on a Windows computer with the service, second try.**
+  0.43.1 asked PowerShell, as the signed-in user, which files were copied,
+  and they still didn't come through. The service now starts Slipstream
+  itself as that user to read them (the same clipboard reading as an app
+  hosting without the service), with PowerShell as the fallback.
+- The Windows service's log notes each clipboard change (and whether it
+  holds files), each read of copied files and what it found, and each copy
+  offered to the viewing computer, so a copy that doesn't arrive shows
+  where it stopped.
 
 ## 0.43.1 — 2026-12-09
 
