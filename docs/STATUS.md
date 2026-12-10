@@ -311,6 +311,10 @@ Each in full in the [changelog](../CHANGELOG.md).
 - **File transfer**: a folder sent again skips files already there at the
   same size (0.39), but an interrupted large file starts again from the
   beginning ([issue 12](issues/12-resumable-transfers.md)).
+- **Copying large text**: text over 1 MiB isn't sent through the clipboard
+  either way (it shares the stream that carries input and frame
+  acknowledgements, and a big copy froze both on slow links). The user hit
+  it copying a 1.3 MB log out of Notepad.
 - **Copying files from the remote computer**: fetched as pasted, at any
   size, only on Linux viewers with FUSE; the link must stay open until the
   paste finishes. Windows and Mac viewers fetch copies of up to 64 MB or
@@ -334,7 +338,9 @@ Each step has an issue with tasks and pointers into the code in
    station first; its Windows parts have only been built), then
    **usability polish from production use** (ongoing). Then perhaps
    pasting remote copies on Windows viewers as they're read (virtual
-   files), and the pointer apart from the video for Wayland hosts.
+   files), **large copied text** (over 1 MiB) sent on a stream of its own
+   in the background instead of being dropped, and the pointer apart from
+   the video for Wayland hosts.
 1. **Saved-password vault** (audit, high; on hold while the design is
    considered): derive separate sign-in and vault keys on the client so the
    station never sees what opens saved passwords; needs a station/app
