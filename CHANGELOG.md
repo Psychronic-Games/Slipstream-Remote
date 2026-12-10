@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.43.1 — 2026-12-09
+
 - **Files copied on a Windows computer with the service come through.**
   Copied in Explorer (Ctrl+C or *Copy*), they never reached your computer,
   so Ctrl+V there pasted whatever text was on your clipboard before (on a
