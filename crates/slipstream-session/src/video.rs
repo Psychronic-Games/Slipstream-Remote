@@ -865,10 +865,14 @@ mod tests {
         let start = Instant::now();
         let (mut widths, mut late) = (Vec::new(), 0);
         // Slow machines (CI's Macs) take longer than 3 s to play the motion:
-        // wait for it to end, then a second and a half for the sharp frame.
+        // wait for it to end, then at least a second and a half, and until
+        // the sharp frame has come (a busy runner once took longer), at
+        // most 8 s.
         let mut still_since: Option<Instant> = None;
-        while still_since.is_none_or(|t| t.elapsed() < Duration::from_millis(1500))
-            && start.elapsed() < Duration::from_secs(30)
+        while still_since.is_none_or(|t| {
+            t.elapsed() < Duration::from_millis(1500)
+                || (widths.last() != Some(&w) && t.elapsed() < Duration::from_secs(8))
+        }) && start.elapsed() < Duration::from_secs(30)
         {
             if still_since.is_none() && !moving.load(Ordering::Relaxed) {
                 still_since = Some(Instant::now());
