@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.43.3 — 2026-12-09
+
 - **Files copied on a Windows computer with the service, found at last.**
   0.43.2's log showed why nothing arrived: to the service, Windows lists
   no files on the clipboard at all after a copy in Explorer, so it never
