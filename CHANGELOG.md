@@ -13,6 +13,8 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+## 0.44.1 — 2026-12-15
+
 - **A chat message comes up in front.** Written to from the other side out
   of nowhere, the person at a computer only saw Slipstream flashing in the
   taskbar: Windows doesn't let a program in the background bring its window
