@@ -103,6 +103,10 @@ enum Command {
         /// localhost. E.g. `--forward 13389:3389` for its Remote Desktop.
         #[arg(long, value_name = "LOCAL:HOST:PORT")]
         forward: Vec<String>,
+        /// Send this chat message to the person at the remote computer once
+        /// connected.
+        #[arg(long)]
+        chat: Option<String>,
     },
     /// Set the server (a domain or URL, e.g. `relay.example.com`).
     SetServer {
@@ -435,9 +439,16 @@ fn main() -> anyhow::Result<()> {
             }
             ServiceCmd::Desktop { from } => rt.block_on(slipstream::service_desktop::run_desktop(&from)),
         },
-        Some(Command::Connect { id, password, station, seconds, ls, put, to, get, forward }) => {
-            let result =
-                rt.block_on(cli::connect(&id, password, station, seconds, cli::FileOps { ls, put, to, get }, forward));
+        Some(Command::Connect { id, password, station, seconds, ls, put, to, get, forward, chat }) => {
+            let result = rt.block_on(cli::connect(
+                &id,
+                password,
+                station,
+                seconds,
+                cli::FileOps { ls, put, to, get },
+                forward,
+                chat,
+            ));
             #[cfg(target_os = "linux")]
             slipstream_session::clipfs::unmount();
             result

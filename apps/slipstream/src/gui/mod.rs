@@ -430,8 +430,11 @@ pub struct HostChat {
     pub log: Vec<(bool, String)>,
     pub input: String,
     pub open: bool,
-    /// A message arrived: flash the chat window.
+    /// A message arrived: bring the chat window up.
     pub ping: bool,
+    /// The window was put above the others for a message: it goes back to
+    /// an ordinary window once the person there looks at it.
+    pub raised: bool,
     pub status: String,
     pub status_open: bool,
 }

@@ -277,6 +277,7 @@ pub async fn connect(
     seconds: u64,
     ops: FileOps,
     forward: Vec<String>,
+    chat: Option<String>,
 ) -> Result<()> {
     let forward = forward.iter().map(|f| parse_forward(f)).collect::<Result<Vec<_>>>()?;
     let id: DeviceId = id.parse()?;
@@ -301,6 +302,10 @@ pub async fn connect(
     };
     let info = session.info().clone();
     println!("connected to {} ({}), {} display(s)", info.host_name, info.os, info.displays.len());
+    if let Some(text) = chat {
+        session.send(slipstream_session::viewer::ViewerCmd::Chat(text));
+        println!("chat sent");
+    }
     if !forward.is_empty() {
         let mut tunnels = Vec::new();
         for (local, host, port) in forward {

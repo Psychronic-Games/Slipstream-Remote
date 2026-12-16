@@ -518,7 +518,11 @@ devices. Nonempty station groups must be emptied before removal.
 **Chat** beside a saved device opens a chat-only link: it signs in with the
 device's password as usual (saved, or asked for), but the workstation shares
 nothing: no picture, sound, clipboard or control. The person there sees
-**Inbound chat** and gets the usual chat window when you write.
+**Inbound chat** and gets the usual chat window when you write. A message
+out of nowhere brings that window up in front of whatever they're doing
+(minimized or buried, it comes back on top); once they click into it, it's
+an ordinary window again. Some desktops (KDE on Wayland) may only flash it
+in the taskbar.
 
 The **Subspace chat** panel appears when you open a chat: to the right of
 Saved devices on a wide Bridge, above them on a narrow window. It goes away

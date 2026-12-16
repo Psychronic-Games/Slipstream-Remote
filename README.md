@@ -193,6 +193,7 @@ slipstream --connect 482913077 --password …  # connect straight away
 slipstream --minimized                      # start in the tray
 slipstream host [--password …]              # headless host (servers, kiosks)
 slipstream connect <ID> --password …        # headless test connection with stats
+slipstream connect <ID> --password … --chat "Hello"  # …and send a chat message
 slipstream set-server support.example.com --key …  # configure without the GUI
 slipstream set-password <password>          # unattended-access password
 slipstream info                             # show ID, station and settings path

@@ -869,10 +869,23 @@ pub fn incoming_windows(app: &mut App, ctx: &egui::Context) {
             let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(body));
             let mut guard = chat.lock().expect("chat lock");
             let chat = &mut *guard;
-            if std::mem::take(&mut chat.ping) {
+            // A message out of nowhere: the window comes up in front, not just
+            // a flashing taskbar button. Windows (and KDE) don't let a program
+            // in the background take the keyboard, so it's put above the other
+            // windows instead, until the person there clicks into it.
+            let focused = ui.input(|i| i.viewport().focused).unwrap_or(false);
+            if std::mem::take(&mut chat.ping) && !focused {
+                ui.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ui.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
+                ui.send_viewport_cmd(egui::ViewportCommand::Focus);
                 ui.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
                     egui::UserAttentionType::Informational,
                 ));
+                chat.raised = true;
+            }
+            if chat.raised && focused {
+                ui.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::Normal));
+                chat.raised = false;
             }
             ui.painter().rect_filled(ui.max_rect(), 0.0, pal::BG());
             let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));

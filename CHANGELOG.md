@@ -13,6 +13,15 @@ show in small print: `0.6.0 (build N · commit)`.
 
 ## Unreleased
 
+- **A chat message comes up in front.** Written to from the other side out
+  of nowhere, the person at a computer only saw Slipstream flashing in the
+  taskbar: Windows doesn't let a program in the background bring its window
+  forward. The chat window now comes up above their other windows (and out
+  of the taskbar if it was minimized), on Windows, Linux and Macs, under
+  the Windows service too, and goes back to an ordinary window once they
+  click into it. KDE on Wayland may still only flash it.
+- `slipstream connect <ID> --chat "…"` sends a chat message once connected.
+
 ## 0.44.0 — 2026-12-09
 
 - **Copy long text over there, paste it here.** Text copied on the remote

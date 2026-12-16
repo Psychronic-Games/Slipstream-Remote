@@ -1,6 +1,6 @@
 # Project status
 
-*Updated 2026-12-09, at **0.44.0** (build 257, published 2026-12-09).
+*Updated 2026-12-15, at **0.44.1** (build 259, published 2026-12-15).
 Releases: [GitHub](https://github.com/Psychronic-Games/Slipstream-Remote/releases);
 changes: [CHANGELOG.md](../CHANGELOG.md).*
 
@@ -143,6 +143,9 @@ dropping it; covered by an end-to-end test.
 
 Each in full in the [changelog](../CHANGELOG.md).
 
+- **0.44.1**: a chat message out of nowhere brings the chat window up in
+  front (above other windows until clicked into), not just a flashing
+  taskbar button; `slipstream connect --chat`.
 - **0.44.0**: long copied text (over 1 MiB, up to 32 MiB) comes from the
   remote computer in the background, off the input stream.
 - **0.43.3**: under the Windows service, any copy that isn't text is read
@@ -239,6 +242,7 @@ Each in full in the [changelog](../CHANGELOG.md).
 | File manager, chat, clipboard | ✅ end-to-end tests; real KDE clipboard; Windows host under Wine |
 | Copy and paste files (both ways) | ✅ end-to-end test; pasted in Explorer and Dolphin between real machines (user, 2026-11-08) |
 | Remote copy, pasted here as read (0.43, Linux viewers) | ✅ end-to-end test through the FUSE folder; on the user's KDE Wayland session with KIO and `cp` against an X11 test host: files, a 300–400 MB file and nested folders byte-identical, progress bar in the app window, second paste, paste after the link ended, unmounting. From a real Windows laptop under the service onto the user's Linux desktop since 0.43.3 (user, 2026-12-09) |
+| Chat comes up in front (0.44.1) | ⚠️ the chat window still opens and draws for a first and a later message (X11 under Openbox, which keeps it in front either way, so it can't show the difference). Above-other-windows on Windows to try on the user's laptop; KDE Wayland may only flash it |
 | Long copied text (0.44, host → viewer) | ✅ end-to-end test (1.8 MB with non-ASCII text arrives whole; short text unchanged); extras compatibility tests with older viewers. A 1.3 MB log copied in Notepad on the Windows laptop pasted on the Linux desktop (user, 2026-12-09) |
 | Windows first-start setup, service without an unattended password, user folders and pastes into Windows under the service (0.43) | ⚠️ built and linted for Windows only; station setting covered by the admin suite. To try on real Windows. (Reading files copied in Explorer under the service, also 0.43, works on the user's laptop since 0.43.3) |
 | Technician accounts, saved devices, several stations | ✅ against a local PHP station: sign-in (wrong password, unknown user), sealed passwords stored unreadable, live presence, connecting through another station with the saved password, admin-only shared list, password reset signing out and clearing secrets; GUI checked by screenshots. In production use on the private station since its October 29 deploy; issue 08's two-computer and revocation checklist isn't recorded item by item |
